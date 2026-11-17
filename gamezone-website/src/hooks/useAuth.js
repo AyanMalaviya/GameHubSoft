@@ -98,13 +98,39 @@ export function useAuthListener() {
   const setLoading = useAuthStore(s => s.setLoading);
 
   useEffect(() => {
+    // 1. Instant cache restore from localStorage across sessions
+    try {
+      const cached = localStorage.getItem('ghs_member_user');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        setUser(parsed);
+        const r = localStorage.getItem('ghs_member_role');
+        if (r) setRole(r);
+        const p = localStorage.getItem('ghs_member_phone');
+        if (p) setPhone(p);
+        setLoading(false);
+      }
+    } catch {}
+
+    // 2. Firebase live listener with automatic token refresh
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         setUser(firebaseUser);
         try {
+          localStorage.setItem('ghs_member_user', JSON.stringify({
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            displayName: firebaseUser.displayName,
+            photoURL: firebaseUser.photoURL,
+          }));
+        } catch {}
+
+        try {
           const prof = await getUserProfile(firebaseUser.uid);
           setRole(prof?.role  ?? null);
           setPhone(prof?.phone ?? null);
+          if (prof?.role) localStorage.setItem('ghs_member_role', prof.role);
+          if (prof?.phone) localStorage.setItem('ghs_member_phone', prof.phone);
         } catch (err) {
           console.warn('[useAuthListener] profile fetch failed:', err.message);
           setRole(null);
@@ -114,6 +140,9 @@ export function useAuthListener() {
         setUser(null);
         setRole(null);
         setPhone(null);
+        localStorage.removeItem('ghs_member_user');
+        localStorage.removeItem('ghs_member_role');
+        localStorage.removeItem('ghs_member_phone');
       }
       setLoading(false);
     });

@@ -111,6 +111,14 @@ export default function ClientVenuePortal() {
   };
 
   useEffect(() => {
+    try {
+      const cached = localStorage.getItem('ghs_portal_user');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        setCurrentUser(parsed);
+      }
+    } catch {}
+
     const unsub = onAuthStateChanged(auth, async (user) => {
       if (user?.email) {
         setAuthLoading(true);
@@ -118,14 +126,22 @@ export default function ClientVenuePortal() {
         if (isAuthorizedClientAdmin(user.email) || role.isSuperAdmin || (role.isClientAdmin && (!role.allowedTenant || role.allowedTenant === currentVenueSlug || role.allowedTenant === 'gamezone' || currentVenueSlug === 'gamezone'))) {
           setCurrentUser(user);
           setAuthError(null);
+          localStorage.setItem('ghs_portal_user', JSON.stringify({
+            uid: user.uid,
+            email: user.email,
+            displayName: user.displayName,
+            photoURL: user.photoURL,
+          }));
         } else {
           await signOut(auth);
+          localStorage.removeItem('ghs_portal_user');
           setCurrentUser(null);
           setAuthError(
             `Unauthorized: Google account '${user.email}' is not registered as an administrator for ${clientConfig.brandName}.`
           );
         }
       } else {
+        localStorage.removeItem('ghs_portal_user');
         setCurrentUser(null);
       }
       setAuthLoading(false);
@@ -188,6 +204,7 @@ export default function ClientVenuePortal() {
 
   const handleLogout = async () => {
     await signOut(auth);
+    localStorage.removeItem('ghs_portal_user');
     setCurrentUser(null);
     navigate('/');
   };

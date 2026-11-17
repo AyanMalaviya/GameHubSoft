@@ -2849,29 +2849,38 @@ export default function AdminDashboard() {
   const zapRef   = useRef(null);
 
   useEffect(() => {
-    const userJson = sessionStorage.getItem(SESSION_USER_KEY);
+    // 1. Instant restore from long-term localStorage
+    const userJson = localStorage.getItem(SESSION_USER_KEY);
     if (userJson) {
       try {
         const parsed = JSON.parse(userJson);
         const roleInfo = getUserRole(parsed.email);
         if (roleInfo.isSuperAdmin || roleInfo.isClientAdmin) {
           setAdminUser({ ...parsed, roleInfo });
-        } else {
-          sessionStorage.removeItem(SESSION_USER_KEY);
-          setAdminUser(null);
         }
       } catch {}
     }
+
+    // 2. Continuous Firebase listener with persistent token refresh
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (!firebaseUser) {
-        sessionStorage.removeItem(SESSION_USER_KEY);
-        setAdminUser(null);
+        if (!localStorage.getItem(SESSION_USER_KEY)) {
+          setAdminUser(null);
+        }
       } else {
         const roleInfo = await resolveUserRole(firebaseUser.email);
         if (roleInfo.isSuperAdmin || roleInfo.isClientAdmin) {
-          setAdminUser({ ...firebaseUser, roleInfo });
+          const userObj = {
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            displayName: firebaseUser.displayName,
+            photoURL: firebaseUser.photoURL,
+            roleInfo,
+          };
+          localStorage.setItem(SESSION_USER_KEY, JSON.stringify(userObj));
+          setAdminUser(userObj);
         } else {
-          sessionStorage.removeItem(SESSION_USER_KEY);
+          localStorage.removeItem(SESSION_USER_KEY);
           setAdminUser(null);
         }
       }
@@ -2901,7 +2910,7 @@ export default function AdminDashboard() {
 
   const handleLogout = async () => {
     await signOut(auth);
-    sessionStorage.removeItem(SESSION_USER_KEY);
+    localStorage.removeItem(SESSION_USER_KEY);
     setAdminUser(null);
     navigate('/', { replace: true });
   };
@@ -2915,7 +2924,7 @@ export default function AdminDashboard() {
 
       if (!roleInfo.isSuperAdmin && !roleInfo.isClientAdmin) {
         await signOut(auth);
-        sessionStorage.removeItem(SESSION_USER_KEY);
+        localStorage.removeItem(SESSION_USER_KEY);
         setAdminUser(null);
         setLoginError(`Access Denied: Customer account (${email}). The Admin Console is restricted to venue operators and platform super admins.`);
         return;
@@ -2933,7 +2942,7 @@ export default function AdminDashboard() {
         photoURL: result.user.photoURL,
         roleInfo,
       };
-      sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(userObj));
+      localStorage.setItem(SESSION_USER_KEY, JSON.stringify(userObj));
       setAdminUser(userObj);
     } catch (e) {
       setLoginError(e.message || 'Sign-in failed. Try again.');

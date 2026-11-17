@@ -416,6 +416,11 @@
 
 /* ─── Mobile ─────────────────────────────────────────────────────────────── */
 @media (max-width: 480px) {
-  .auth-card { padding: 2rem 1.25rem 1.5rem; border-radius: 16px; }
-  .auth-heading h1 { font-size: 1.2rem; }
+  .auth-card { padding: 1.5rem 1.15rem 1.25rem; border-radius: 16px; }
+  .auth-heading h1 { font-size: 1.15rem; }
+  .auth-heading p { font-size: 0.74rem; }
+  .auth-input { padding: 9px 11px; font-size: 0.8rem; }
+  .auth-submit { padding: 10px; font-size: 0.82rem; }
+  .auth-google { padding: 9px 11px; font-size: 0.8rem; }
+  .auth-tab { font-size: 0.76rem; padding: 0.45rem 0.6rem; }
 }

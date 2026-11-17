@@ -662,9 +662,20 @@
 
 /* ── responsive ── */
 @media (max-width: 640px) {
-  .prx-setups-grid { grid-template-columns: 1fr; }
-  .prx-mem-grid    { grid-template-columns: 1fr; }
+  .prx-hero         { padding: 4.5rem 1rem 2rem; min-height: auto; }
+  .prx-hero-content { gap: 0.85rem; }
+  .prx-eyebrow      { font-size: 0.68rem; padding: 0.2rem 0.75rem; }
+  .prx-hero-title   { font-size: clamp(1.5rem, 6.5vw, 2.2rem) !important; line-height: 1.1; }
+  .prx-subtitle     { font-size: 0.82rem; line-height: 1.45; }
+  .prx-setups-grid  { grid-template-columns: 1fr; gap: 12px; }
+  .prx-mem-grid     { grid-template-columns: 1fr; gap: 12px; }
   .prx-mem-featured { transform: none; }
-  .prx-hero-title   { font-size: clamp(2.8rem, 14vw, 4.5rem); }
-  .prx-table th, .prx-table td { padding: 0.65rem 0.6rem; font-size: 0.78rem; }
+  .prx-card-title   { font-size: 1.15rem; }
+  .prx-amount       { font-size: 1.85rem !important; }
+  .prx-faq-q        { font-size: 0.84rem; padding: 0.75rem 0.85rem; }
+  .prx-faq-a        { font-size: 0.78rem; line-height: 1.5; }
+  .prx-footer-cta   { padding: 2.75rem 1rem; }
+  .prx-footer-cta h2 { font-size: 1.35rem; }
+  .prx-footer-cta p { font-size: 0.8rem; }
+  .prx-table th, .prx-table td { padding: 0.5rem 0.4rem; font-size: 0.72rem; }
 }

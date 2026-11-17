@@ -21,6 +21,35 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: smooth;
+  font-size: 16px;
+}
+
+/* ── Mobile Typography Scaling ──
+   Scales rem units proportionally on smaller devices so text is compact, 
+   comfortable, and scannable without overwhelming the viewport. */
+@media (max-width: 768px) {
+  html {
+    font-size: 14.5px;
+  }
+}
+
+@media (max-width: 480px) {
+  html {
+    font-size: 13.5px;
+  }
+
+  /* Prevent headings and cards from taking over the mobile screen */
+  h1, .h1 {
+    font-size: clamp(1.4rem, 5.5vw, 1.9rem) !important;
+    line-height: 1.15 !important;
+  }
+  h2, .h2 {
+    font-size: clamp(1.15rem, 4.5vw, 1.45rem) !important;
+    line-height: 1.2 !important;
+  }
+  h3, .h3 {
+    font-size: clamp(0.95rem, 3.5vw, 1.2rem) !important;
+  }
 }
 
 body {
