@@ -163,26 +163,27 @@ export default function Navbar() {
                 {link.label}<span className="navbar-link-bar" />
               </Link>
             ))}
-            {/* Client Venue Portal */}
-            <Link
-              to="/portal"
-              className={`navbar-link${isActive('/portal') ? ' navbar-link-active' : ''}`}
-              title="Venue Management Portal"
-            >
-              <LayoutDashboard size={14} style={{ display: 'inline', marginRight: 5, verticalAlign: 'middle' }} />
-              Venue Portal<span className="navbar-link-bar" />
-            </Link>
+
+            {/* Portal Link (Only for venue admins) */}
+            {isAdmin && !roleInfo.isSuperAdmin && (
+              <Link
+                to="/portal"
+                className={`navbar-link${isActive('/portal') ? ' navbar-link-active' : ''}`}
+                title="Venue Portal"
+              >
+                Portal<span className="navbar-link-bar" />
+              </Link>
+            )}
 
             {/* Platform Super Admin Console (Strictly for Super Admin) */}
             {roleInfo.isSuperAdmin && (
               <Link
                 to="/super-admin"
                 className={`navbar-link navbar-link-admin${isActive('/super-admin') || isActive('/admin') ? ' navbar-link-active' : ''}`}
-                title="Platform Super Admin"
+                title="Super Admin Platform"
                 style={{ color: '#ec4899', borderColor: 'rgba(236,72,153,0.4)' }}
               >
-                <LayoutDashboard size={14} style={{ display: 'inline', marginRight: 5, verticalAlign: 'middle' }} />
-                Super Admin<span className="navbar-link-bar" />
+                Admin<span className="navbar-link-bar" />
               </Link>
             )}
           </nav>
@@ -197,53 +198,69 @@ export default function Navbar() {
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 6,
-                    padding: '5px 11px',
+                    gap: 5,
+                    padding: '4px 9px',
                     borderRadius: 99,
                     background: 'rgba(234,179,8,0.12)',
                     border: '1px solid rgba(234,179,8,0.3)',
                     color: '#fbbf24',
-                    fontSize: '0.75rem',
+                    fontSize: '0.72rem',
                     fontWeight: 700,
                     cursor: 'pointer',
+                    whiteSpace: 'nowrap',
                     transition: 'all .2s',
                   }}
-                  onMouseEnter={e => { e.currentTarget.style.background = 'rgba(234,179,8,.22)'; e.currentTarget.style.borderColor = 'rgba(234,179,8,.5)'; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = 'rgba(234,179,8,.12)'; e.currentTarget.style.borderColor = 'rgba(234,179,8,.3)'; }}
-                  title="Open Gaming Wallet Passbook"
+                  title="Gaming Wallet"
                 >
-                  <Coins size={14} color="#fbbf24" />
-                  <span>{points} PTS</span>
+                  <Coins size={13} color="#fbbf24" />
+                  <span>{points} pts</span>
                 </button>
 
+                {/* Profile Link: Clean, NO email ID */}
                 <Link to="/profile" style={{
-                  display: 'flex', alignItems: 'center', gap: 6,
-                  padding: '5px 10px', borderRadius: 8,
+                  display: 'flex', alignItems: 'center', gap: 5,
+                  padding: '4px 9px', borderRadius: 8,
                   background: isActive('/profile') ? 'rgba(124,58,237,.15)' : 'rgba(255,255,255,.05)',
                   border: `1px solid ${isActive('/profile') ? 'rgba(124,58,237,.3)' : 'rgba(255,255,255,.08)'}`,
-                  color: isActive('/profile') ? '#c4b5fd' : 'rgba(255,255,255,.55)',
-                  textDecoration: 'none', fontSize: '0.78rem', fontWeight: 600,
+                  color: isActive('/profile') ? '#c4b5fd' : 'rgba(255,255,255,.75)',
+                  textDecoration: 'none', fontSize: '0.74rem', fontWeight: 600,
+                  whiteSpace: 'nowrap',
                   transition: 'all .2s',
                 }}
-                onMouseEnter={e => { if (!isActive('/profile')) { e.currentTarget.style.background = 'rgba(255,255,255,.09)'; e.currentTarget.style.color = 'rgba(255,255,255,.85)'; } }}
-                onMouseLeave={e => { if (!isActive('/profile')) { e.currentTarget.style.background = 'rgba(255,255,255,.05)'; e.currentTarget.style.color = 'rgba(255,255,255,.55)'; } }}
+                title="Profile"
                 >
                   <UserCircle2 size={15} />
-                  <span>{user.displayName?.split(' ')[0] || user.email?.split('@')[0]}</span>
+                  <span>Profile</span>
                   {isAdmin && (
                     <span style={{
-                      fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.06em',
+                      fontSize: '0.55rem', fontWeight: 800, letterSpacing: '0.06em',
                       background: 'linear-gradient(90deg,#7c3aed,#a855f7)',
-                      color: '#fff', padding: '1px 5px', borderRadius: 3,
+                      color: '#fff', padding: '1px 4px', borderRadius: 3,
                     }}>ADMIN</span>
                   )}
                 </Link>
-                <button className="navbar-btn navbar-btn-ghost" onClick={logout}>Sign out</button>
+                <button
+                  className="navbar-btn navbar-btn-ghost"
+                  onClick={logout}
+                  style={{ padding: '4px 10px', fontSize: '0.74rem' }}
+                >
+                  Sign out
+                </button>
               </>
             ) : (
               <>
-                <button className="navbar-btn navbar-btn-ghost" onClick={() => goAuth('login')}>Login</button>
-                <button className="navbar-btn navbar-btn-primary" onClick={() => goAuth('register')}>
+                <button
+                  className="navbar-btn navbar-btn-ghost"
+                  onClick={() => goAuth('login')}
+                  style={{ padding: '4px 12px', fontSize: '0.74rem' }}
+                >
+                  Login
+                </button>
+                <button
+                  className="navbar-btn navbar-btn-primary"
+                  onClick={() => goAuth('register')}
+                  style={{ padding: '4px 12px', fontSize: '0.74rem' }}
+                >
                   <span className="navbar-btn-shine" />Register
                 </button>
               </>
@@ -266,14 +283,28 @@ export default function Navbar() {
               className={`mobile-nav-link${isActive(link.href) ? ' mobile-nav-active' : ''}`}
               onClick={() => setMobile(false)}>{link.label}</Link>
           ))}
-          <Link
-            to="/portal"
-            className={`mobile-nav-link${isActive('/portal') ? ' mobile-nav-active' : ''}`}
-            onClick={() => setMobile(false)}
-          >
-            <LayoutDashboard size={14} style={{ display: 'inline', marginRight: 6, verticalAlign: 'middle' }} />
-            Venue Portal
-          </Link>
+          {/* Portal Link (Only for venue admins) */}
+          {isAdmin && !roleInfo.isSuperAdmin && (
+            <Link
+              to="/portal"
+              className={`mobile-nav-link${isActive('/portal') ? ' mobile-nav-active' : ''}`}
+              onClick={() => setMobile(false)}
+            >
+              <LayoutDashboard size={14} style={{ display: 'inline', marginRight: 6, verticalAlign: 'middle' }} />
+              Portal
+            </Link>
+          )}
+          {roleInfo.isSuperAdmin && (
+            <Link
+              to="/super-admin"
+              className="mobile-nav-link mobile-nav-admin"
+              onClick={() => setMobile(false)}
+              style={{ color: '#ec4899' }}
+            >
+              <LayoutDashboard size={14} style={{ display: 'inline', marginRight: 6, verticalAlign: 'middle' }} />
+              Admin
+            </Link>
+          )}
           {user && (
             <>
               <button
@@ -289,14 +320,14 @@ export default function Navbar() {
                   color: '#fbbf24',
                   fontWeight: 700,
                   borderRadius: 8,
-                  padding: '10px 14px',
+                  padding: '9px 12px',
                   width: '100%',
                   cursor: 'pointer',
                   textAlign: 'left',
                 }}
               >
-                <Coins size={16} color="#fbbf24" />
-                <span>Wallet Passbook: {points} PTS</span>
+                <Coins size={15} color="#fbbf24" />
+                <span>Wallet: {points} pts</span>
               </button>
 
               <Link to="/profile"

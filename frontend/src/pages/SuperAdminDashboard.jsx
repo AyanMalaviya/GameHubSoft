@@ -632,8 +632,8 @@ export default function SuperAdminDashboard() {
                 MASTER ACCESS
               </span>
             </div>
-            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.72rem', marginTop: 3 }}>
-              Signed in as <strong>{currentUser.email}</strong> • Global Multi-Tenant Control
+            <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.72rem', marginTop: 3 }}>
+              Master Control Console • Super Admin Session
             </p>
           </div>
 

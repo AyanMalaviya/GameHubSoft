@@ -37,7 +37,7 @@ export default function SuperAdminNavbar({ currentUser, onLogout }) {
 
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.25rem', fontWeight: 800, color: '#fff', letterSpacing: '0.04em' }}>
+              <span style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.2rem', fontWeight: 800, color: '#fff', letterSpacing: '0.04em' }}>
                 GAMEHUBSOFT
               </span>
               <span
@@ -55,30 +55,27 @@ export default function SuperAdminNavbar({ currentUser, onLogout }) {
                 SUPER ADMIN
               </span>
             </div>
-            <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.45)', letterSpacing: '0.06em' }}>
-              Multi-Tenant Cloud Control Tower
-            </div>
           </div>
         </div>
 
         {/* Right side status / auth */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {currentUser ? (
             <>
               <div
                 style={{
-                  padding: '5px 12px',
+                  padding: '4px 10px',
                   borderRadius: 8,
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid rgba(255,255,255,0.08)',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 8,
+                  gap: 6,
                 }}
               >
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 6px #22c55e' }} />
-                <span style={{ fontSize: '0.75rem', color: '#fff', fontWeight: 600 }}>
-                  {currentUser.email}
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 6px #22c55e' }} />
+                <span style={{ fontSize: '0.74rem', color: '#fff', fontWeight: 600 }}>
+                  Admin
                 </span>
               </div>
 

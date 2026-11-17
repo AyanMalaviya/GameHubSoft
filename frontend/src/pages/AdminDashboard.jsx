@@ -3002,7 +3002,7 @@ export default function AdminDashboard() {
             <div>
               <h1 className="adm-title">STATION CONTROL</h1>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-                <p className="adm-sub" style={{ margin: 0 }}>Firestore live · {adminUser.email}</p>
+                <p className="adm-sub" style={{ margin: 0 }}>Firestore live · Realtime</p>
                 <span style={{
                   background: userRole.isSuperAdmin ? 'rgba(236,72,153,0.18)' : 'rgba(56,189,248,0.18)',
                   border: `1px solid ${userRole.isSuperAdmin ? 'rgba(236,72,153,0.45)' : 'rgba(56,189,248,0.45)'}`,

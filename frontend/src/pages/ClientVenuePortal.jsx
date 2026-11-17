@@ -571,8 +571,8 @@ export default function ClientVenuePortal() {
                 VENUE ADMIN
               </span>
             </div>
-            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.72rem', marginTop: 3 }}>
-              Owner: <strong>{currentUser.email}</strong> • Venue ID: <strong>{currentVenueSlug}</strong>
+            <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.72rem', marginTop: 3 }}>
+              Venue: <strong>{clientConfig.brandName}</strong> • ID: <strong>{currentVenueSlug}</strong>
             </p>
           </div>
 
