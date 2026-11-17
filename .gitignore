@@ -12,6 +12,9 @@ dev-dist/
 .env.*
 !.env.example
 
+# Large chat history jsonl dumps (clean markdown files are kept tracked)
+docs/chat-history/*.jsonl
+
 # OS files
 .DS_Store
 Thumbs.db
