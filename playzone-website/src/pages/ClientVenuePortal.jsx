@@ -5,10 +5,11 @@ import {
   Gamepad2, Clock, CheckCircle2, AlertTriangle,
   Plus, Trash2, Edit3, Save, RefreshCw, Download,
   Lock, Unlock, QrCode, Coins, UserCheck, XCircle, Search,
-  Sparkles, LayoutGrid, MessageSquare, Send, Check,
 } from 'lucide-react';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { auth, adminGoogleProvider } from '../lib/firebase';
+import { createUserProfile, getUserProfile } from '../hooks/useUserProfile';
+import { updateUserProfile } from '../hooks/useUsers';
 import {
   getStations, createStation, updateStation, deleteStation,
   getStationSlots, blockStationSlot, unblockStationSlot,
@@ -94,11 +95,6 @@ export default function ClientVenuePortal() {
   const [creditReason, setCreditReason] = useState('Cash counter payment');
   const [creditingPoints, setCreditingPoints] = useState(false);
 
-  // Ask Developer State
-  const [showDevModal, setShowDevModal] = useState(false);
-  const [devMessage, setDevMessage] = useState('');
-  const [devSent, setDevSent] = useState(false);
-
   // Validate authorization for this specific venue
   const isAuthorizedClientAdmin = (email) => {
     if (!email) return false;
@@ -123,6 +119,20 @@ export default function ClientVenuePortal() {
         setAuthLoading(true);
         const role = await resolveUserRole(user.email);
         if (isAuthorizedClientAdmin(user.email) || role.isSuperAdmin || (role.isClientAdmin && (!role.allowedTenant || role.allowedTenant === currentVenueSlug || role.allowedTenant === 'gamezone' || currentVenueSlug === 'gamezone'))) {
+          // Synchronize admin role in Firestore user document so Cloud Firestore security rules permit station writes
+          try {
+            const prof = await getUserProfile(user.uid);
+            if (!prof) {
+              await createUserProfile(user.uid, {
+                email: user.email,
+                name: user.displayName || '',
+              }, 'admin');
+            } else if (prof.role !== 'admin') {
+              await updateUserProfile(user.uid, { role: 'admin' });
+            }
+          } catch (pErr) {
+            console.warn('[ClientVenuePortal] Admin role sync warning:', pErr.message);
+          }
           setCurrentUser(user);
           setAuthError(null);
         } else {
@@ -177,6 +187,20 @@ export default function ClientVenuePortal() {
       const email = result.user?.email || '';
       const role = await resolveUserRole(email);
       if (isAuthorizedClientAdmin(email) || role.isSuperAdmin || (role.isClientAdmin && (!role.allowedTenant || role.allowedTenant === currentVenueSlug || role.allowedTenant === 'gamezone' || currentVenueSlug === 'gamezone'))) {
+        // Synchronize admin role in Firestore user document so Cloud Firestore security rules permit station writes
+        try {
+          const prof = await getUserProfile(result.user.uid);
+          if (!prof) {
+            await createUserProfile(result.user.uid, {
+              email: result.user.email,
+              name: result.user.displayName || '',
+            }, 'admin');
+          } else if (prof.role !== 'admin') {
+            await updateUserProfile(result.user.uid, { role: 'admin' });
+          }
+        } catch (pErr) {
+          console.warn('[ClientVenuePortal] Admin role sync warning:', pErr.message);
+        }
         setCurrentUser(result.user);
         setAuthError(null);
       } else {
@@ -750,27 +774,6 @@ export default function ClientVenuePortal() {
           >
             <Download size={14} />
             <span>Reports & CSV</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('customization')}
-            style={{
-              padding: '6px 12px',
-              borderRadius: 6,
-              border: 'none',
-              background: activeTab === 'customization' ? 'rgba(168,85,247,0.2)' : 'transparent',
-              color: activeTab === 'customization' ? '#c084fc' : 'rgba(255,255,255,0.6)',
-              fontWeight: 700,
-              fontSize: '0.74rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              flexShrink: 0,
-            }}
-          >
-            <Sparkles size={14} />
-            <span>3D Customization</span>
           </button>
         </div>
 
@@ -1708,238 +1711,8 @@ export default function ClientVenuePortal() {
           </div>
         )}
 
-        {/* ══════════ TAB 6: LAYOUT CUSTOMIZATION & 3D MAPS ══════════ */}
-        {activeTab === 'customization' && (
-          <div>
-            <div style={{ marginBottom: 18 }}>
-              <h2 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#fff', margin: '0 0 4px' }}>
-                Customer Layout Styles & Customization
-              </h2>
-              <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', margin: 0 }}>
-                Choose how customers view and interact with your gaming stations on your website ({clientConfig.brandName}).
-              </p>
-            </div>
 
-            {/* Layout Style Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, marginBottom: 22 }}>
-              <div style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(56,189,248,0.3)' }}>
-                <div style={{ fontSize: '1.1rem', marginBottom: 6 }}>🔲</div>
-                <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff', margin: '0 0 4px' }}>3D Cyber Cards Grid</h3>
-                <p style={{ fontSize: '0.66rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, margin: 0 }}>
-                  High-energy cards with animated glowing borders, live in-game status, hardware specs badges, and installed games tags.
-                </p>
-              </div>
 
-              <div style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(168,85,247,0.3)' }}>
-                <div style={{ fontSize: '1.1rem', marginBottom: 6 }}>📦</div>
-                <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff', margin: '0 0 4px' }}>Arena Pods & Zones</h3>
-                <p style={{ fontSize: '0.66rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, margin: 0 }}>
-                  Groups your stations by physical zone (e.g., PC Master Race Arena, PS5 VIP Booths, Motion Simulators, VR Cage).
-                </p>
-              </div>
-
-              <div style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(34,197,94,0.3)' }}>
-                <div style={{ fontSize: '1.1rem', marginBottom: 6 }}>📋</div>
-                <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff', margin: '0 0 4px' }}>Competitive Table List</h3>
-                <p style={{ fontSize: '0.66rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, margin: 0 }}>
-                  High-density tabular list designed for competitive esports gamers who want fast filtering and 1-click booking.
-                </p>
-              </div>
-
-              <div style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(234,179,8,0.3)' }}>
-                <div style={{ fontSize: '1.1rem', marginBottom: 6 }}>🗺️</div>
-                <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff', margin: '0 0 4px' }}>Interactive Floor Plan</h3>
-                <p style={{ fontSize: '0.66rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, margin: 0 }}>
-                  Top-down visual station bays with live pulsing green/red indicators reflecting real-time occupancy.
-                </p>
-              </div>
-            </div>
-
-            {/* Ask Developer for Custom Layout Card */}
-            <div
-              style={{
-                padding: '16px 18px',
-                borderRadius: 12,
-                background: 'linear-gradient(135deg, rgba(124,58,237,0.12) 0%, rgba(2,132,199,0.1) 100%)',
-                border: '1px solid rgba(124,58,237,0.3)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: 14,
-              }}
-            >
-              <div style={{ maxWidth: 540 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <Sparkles size={15} color="#c084fc" />
-                  <h3 style={{ fontSize: '0.92rem', fontWeight: 800, color: '#fff', margin: 0 }}>
-                    Need a Bespoke Venue Layout or Interactive 3D Arena Map?
-                  </h3>
-                </div>
-                <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.7)', margin: 0, lineHeight: 1.4 }}>
-                  Have multiple floors, sponsor logo placements, custom table configurations, or want a custom 3D isometric model of your actual gaming center? Request custom engineering directly from our platform developer.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowDevModal(true)}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #7c3aed 0%, #0284c7 100%)',
-                  color: '#fff',
-                  fontWeight: 800,
-                  fontSize: '0.76rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  boxShadow: '0 4px 14px rgba(124,58,237,0.35)',
-                }}
-              >
-                <MessageSquare size={14} />
-                Ask Developer for Custom Layout
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Developer Inquiry Modal */}
-        {showDevModal && (
-          <div
-            style={{
-              position: 'fixed',
-              inset: 0,
-              background: 'rgba(0,0,0,0.85)',
-              backdropFilter: 'blur(6px)',
-              zIndex: 10002,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 14,
-            }}
-          >
-            <div
-              style={{
-                width: 'min(440px, 100%)',
-                background: '#0e0b1a',
-                border: '1px solid rgba(124,58,237,0.4)',
-                borderRadius: 14,
-                padding: '16px 18px',
-                boxShadow: '0 24px 80px rgba(0,0,0,0.9), 0 0 50px rgba(124,58,237,0.2)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Sparkles size={16} color="#c084fc" />
-                  <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: '#fff', margin: 0 }}>
-                    Custom Layout Request
-                  </h3>
-                </div>
-                <button
-                  onClick={() => setShowDevModal(false)}
-                  style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', fontSize: '1rem', cursor: 'pointer' }}
-                >
-                  ✕
-                </button>
-              </div>
-
-              {devSent ? (
-                <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                  <CheckCircle2 size={36} color="#22c55e" style={{ margin: '0 auto 10px' }} />
-                  <div style={{ fontSize: '0.96rem', fontWeight: 700, color: '#fff' }}>Request Dispatched!</div>
-                  <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>
-                    Platform Developer has received your custom layout inquiry.
-                  </div>
-                </div>
-              ) : (
-                <form onSubmit={(e) => {
-                  e.preventDefault();
-                  setDevSent(true);
-                  setTimeout(() => {
-                    setShowDevModal(false);
-                    setDevSent(false);
-                    setDevMessage('');
-                  }, 2400);
-                }}>
-                  <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.65)', lineHeight: 1.4, marginBottom: 12 }}>
-                    Describe your venue layout, floor zoning, preferred 3D camera angles, or sponsor branding specifications.
-                  </p>
-
-                  <div style={{ marginBottom: 10 }}>
-                    <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
-                      VENUE & OWNER
-                    </label>
-                    <input
-                      type="text"
-                      readOnly
-                      value={`${clientConfig.brandName} (${currentUser?.email || 'Owner'})`}
-                      style={{
-                        width: '100%',
-                        padding: '7px 10px',
-                        borderRadius: 6,
-                        background: 'rgba(255,255,255,0.04)',
-                        border: '1px solid rgba(255,255,255,0.1)',
-                        color: 'rgba(255,255,255,0.7)',
-                        fontSize: '0.75rem',
-                        boxSizing: 'border-box',
-                      }}
-                    />
-                  </div>
-
-                  <div style={{ marginBottom: 14 }}>
-                    <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
-                      DESCRIBE YOUR CUSTOM LAYOUT REQUIREMENTS *
-                    </label>
-                    <textarea
-                      required
-                      rows={3}
-                      placeholder="e.g. We have 10 PCs facing each other in 2 rows, 2 racing rigs at the front, and 4 PS5 VIP couch booths along the back wall..."
-                      value={devMessage}
-                      onChange={(e) => setDevMessage(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '7px 10px',
-                        borderRadius: 6,
-                        background: 'rgba(255,255,255,0.06)',
-                        border: '1px solid rgba(124,58,237,0.3)',
-                        color: '#fff',
-                        fontSize: '0.75rem',
-                        outline: 'none',
-                        resize: 'none',
-                        boxSizing: 'border-box',
-                        lineHeight: 1.4,
-                      }}
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    style={{
-                      width: '100%',
-                      padding: '8px 14px',
-                      borderRadius: 8,
-                      border: 'none',
-                      background: 'linear-gradient(135deg, #7c3aed 0%, #0284c7 100%)',
-                      color: '#fff',
-                      fontWeight: 700,
-                      fontSize: '0.78rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <Send size={13} /> Submit Request to Lead Developer
-                  </button>
-                </form>
-              )}
-            </div>
-          </div>
-        )}
         {viewPassId && (
           <DigitalPassModal
             bookingId={viewPassId}

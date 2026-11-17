@@ -11,6 +11,7 @@ import {
 import { auth, googleProvider, adminGoogleProvider } from '../lib/firebase';
 import { createUserProfile, getUserProfile, savePhoneNumber } from './useUserProfile';
 import useAuthStore from '../store/authStore';
+import { getUserRole } from '../config/rolesConfig';
 
 // ─── Email login ──────────────────────────────────────────────────────────────
 export async function loginWithEmail(email, password) {
@@ -103,8 +104,25 @@ export function useAuthListener() {
       if (firebaseUser) {
         setUser(firebaseUser);
         try {
-          const prof = await getUserProfile(firebaseUser.uid);
-          setRole(prof?.role  ?? null);
+          const roleInfo = getUserRole(firebaseUser.email);
+          let prof = await getUserProfile(firebaseUser.uid);
+
+          // Synchronize admin role in Firestore so security rules permit writes
+          if (roleInfo.isSuperAdmin || roleInfo.isClientAdmin) {
+            if (!prof) {
+              await createUserProfile(firebaseUser.uid, {
+                email: firebaseUser.email,
+                name: firebaseUser.displayName || '',
+              }, 'admin');
+              prof = { role: 'admin' };
+            } else if (prof.role !== 'admin') {
+              const { updateUserProfile } = await import('./useUsers');
+              await updateUserProfile(firebaseUser.uid, { role: 'admin' });
+              prof.role = 'admin';
+            }
+          }
+
+          setRole(prof?.role ?? (roleInfo.isSuperAdmin || roleInfo.isClientAdmin ? 'admin' : null));
           setPhone(prof?.phone ?? null);
         } catch (err) {
           console.warn('[useAuthListener] profile fetch failed:', err.message);

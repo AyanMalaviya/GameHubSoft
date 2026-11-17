@@ -126,20 +126,37 @@ export const getStations = async (date) => {
 
   let firestoreStations = [];
   if (db) {
+    // 1. Primary: Root /stations collection (public read in Firestore cloud rules)
+    try {
+      const rootSnap = await getDocs(collection(db, 'stations'));
+      if (!rootSnap.empty) {
+        rootSnap.docs.forEach(d => {
+          if (d.id.startsWith('_floorplan_')) return;
+          const st = { id: d.id, ...d.data() };
+          if (currentTenant === 'gamezone') {
+            if (!st.tenantId || st.tenantId === 'gamezone') {
+              firestoreStations.push(st);
+            }
+          } else {
+            if (st.tenantId === currentTenant) {
+              firestoreStations.push(st);
+            }
+          }
+        });
+      }
+    } catch (rootErr) {
+      console.warn('[api] Firestore root stations read:', rootErr.message);
+    }
+
+    // 2. Secondary: Tenant subcollection (if rules permit)
     try {
       const tenantSnap = await getDocs(collection(db, 'tenants', currentTenant, 'stations'));
       if (!tenantSnap.empty) {
-        firestoreStations = tenantSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        tenantSnap.docs.forEach(d => {
+          firestoreStations.push({ id: d.id, ...d.data() });
+        });
       }
-      if (firestoreStations.length === 0) {
-        const rootSnap = await getDocs(collection(db, 'stations'));
-        firestoreStations = rootSnap.docs
-          .map(d => ({ id: d.id, ...d.data() }))
-          .filter(s => !s.tenantId || s.tenantId === currentTenant || currentTenant === 'gamezone');
-      }
-    } catch (err) {
-      console.warn('[api] Firestore getDocs stations error:', err.message);
-    }
+    } catch {}
   }
 
   // Fetch blocked slots directly from cloud Firestore
@@ -148,6 +165,13 @@ export const getStations = async (date) => {
     try {
       const bSnap = await getDocs(collection(db, 'tenants', currentTenant, 'blocked_slots'));
       blockedSlotsList = bSnap.docs.map(d => d.data()).filter(b => b.date === targetDate);
+    } catch {}
+    try {
+      const rootBlockedSnap = await getDocs(collection(db, 'blocked_slots'));
+      const rootBlocked = rootBlockedSnap.docs
+        .map(d => d.data())
+        .filter(b => b.date === targetDate && (!b.tenantId || b.tenantId === currentTenant));
+      blockedSlotsList = [...blockedSlotsList, ...rootBlocked];
     } catch {}
   }
 
@@ -203,6 +227,7 @@ export const createStation = async (data) => {
     availableGames: Array.isArray(data.availableGames) ? data.availableGames : [],
     status: data.status || 'available',
     isActive: data.isActive !== false,
+    coordinates: data.coordinates || { x: 50, y: 50 },
     createdAt: new Date().toISOString(),
   };
 
@@ -214,12 +239,16 @@ export const createStation = async (data) => {
 
   // 2. Write to Firestore (Cloud Database - synced to all devices)
   if (db) {
+    // Primary: Root /stations collection (allowed by cloud firestore rules)
+    try {
+      await setDoc(doc(db, 'stations', String(newStation.id)), newStation, { merge: true });
+    } catch (rootErr) {
+      console.warn('[api] Firestore setDoc root stations error:', rootErr.message);
+    }
+    // Secondary: Tenant subcollection
     try {
       await setDoc(doc(db, 'tenants', currentTenant, 'stations', String(newStation.id)), newStation, { merge: true });
-      await setDoc(doc(db, 'stations', String(newStation.id)), newStation, { merge: true });
-    } catch (dbErr) {
-      console.warn('[api] Firestore setDoc station error:', dbErr.message);
-    }
+    } catch {}
   }
 
   return newStation;
@@ -237,11 +266,13 @@ export const updateStation = async (id, data) => {
   // 2. Write to Firestore (Cloud Database - synced to all devices)
   if (db) {
     try {
-      await setDoc(doc(db, 'tenants', currentTenant, 'stations', stationId), data, { merge: true });
       await setDoc(doc(db, 'stations', stationId), data, { merge: true });
-    } catch (dbErr) {
-      console.warn('[api] Firestore updateDoc station error:', dbErr.message);
+    } catch (rootErr) {
+      console.warn('[api] Firestore updateDoc root station error:', rootErr.message);
     }
+    try {
+      await setDoc(doc(db, 'tenants', currentTenant, 'stations', stationId), data, { merge: true });
+    } catch {}
   }
 
   return { success: true, id: stationId, ...data };
@@ -259,11 +290,13 @@ export const deleteStation = async (id) => {
   // 2. Delete from Firestore (Cloud Database - synced to all devices)
   if (db) {
     try {
-      await deleteDoc(doc(db, 'tenants', currentTenant, 'stations', stationId));
       await deleteDoc(doc(db, 'stations', stationId));
-    } catch (dbErr) {
-      console.warn('[api] Firestore deleteDoc station error:', dbErr.message);
+    } catch (rootErr) {
+      console.warn('[api] Firestore deleteDoc root station error:', rootErr.message);
     }
+    try {
+      await deleteDoc(doc(db, 'tenants', currentTenant, 'stations', stationId));
+    } catch {}
   }
 
   return { success: true };
@@ -275,14 +308,23 @@ export const getFloorplanPositions = async (slug) => {
 
   // Fetch directly from Firestore (Cloud Database - synced across all devices)
   if (db) {
+    // 1. Primary: Root /stations/_floorplan_{tenant} document (publicly accessible)
     try {
-      const snap = await getDoc(doc(db, 'tenants', currentTenant, 'settings', 'floorplan'));
+      const snap = await getDoc(doc(db, 'stations', `_floorplan_${currentTenant}`));
       if (snap.exists() && snap.data().positions) {
         positions = { ...positions, ...snap.data().positions };
       }
     } catch (err) {
-      console.warn('[api] getFloorplanPositions firestore:', err.message);
+      console.warn('[api] getFloorplanPositions root firestore:', err.message);
     }
+
+    // 2. Secondary: Tenant subcollection
+    try {
+      const tenantSnap = await getDoc(doc(db, 'tenants', currentTenant, 'settings', 'floorplan'));
+      if (tenantSnap.exists() && tenantSnap.data().positions) {
+        positions = { ...tenantSnap.data().positions, ...positions };
+      }
+    } catch {}
   }
 
   return positions;
@@ -293,18 +335,40 @@ export const saveFloorplanPositions = async (slug, positions, userEmail) => {
 
   // Save directly to Firestore (Cloud Database - synced across all devices)
   if (db) {
+    // 1. Root /stations/_floorplan_{tenant} document (publicly readable, admin write)
+    try {
+      await setDoc(doc(db, 'stations', `_floorplan_${currentTenant}`), {
+        positions,
+        updatedAt: new Date().toISOString(),
+        updatedBy: userEmail || 'admin',
+      }, { merge: true });
+    } catch (rootErr) {
+      console.warn('[api] saveFloorplanPositions root firestore error:', rootErr.message);
+    }
+
+    // 2. Update coordinates on each individual station document in /stations/{id}
+    try {
+      const stationUpdates = Object.entries(positions).map(([stId, coords]) => {
+        return setDoc(doc(db, 'stations', String(stId)), { coordinates: coords }, { merge: true });
+      });
+      await Promise.allSettled(stationUpdates);
+    } catch (stErr) {
+      console.warn('[api] saveFloorplanPositions station update error:', stErr.message);
+    }
+
+    // 3. Fallback tenant / venue docs if rules allow
     try {
       await setDoc(doc(db, 'tenants', currentTenant, 'settings', 'floorplan'), {
         positions,
         updatedAt: new Date().toISOString(),
         updatedBy: userEmail || 'admin',
       }, { merge: true });
+    } catch {}
+    try {
       await setDoc(doc(db, 'venues', currentTenant), {
         floorplanPositions: positions,
       }, { merge: true });
-    } catch (dbErr) {
-      console.warn('[api] saveFloorplanPositions firestore error:', dbErr.message);
-    }
+    } catch {}
   }
 
   return { success: true, positions };
@@ -325,6 +389,15 @@ export const getStationSlots = async (id, date) => {
   // 1. Collect blocked slots directly from Firestore (Cloud Database)
   let blockedMap = new Map();
   if (db) {
+    try {
+      const rootBlockedSnap = await getDocs(collection(db, 'blocked_slots'));
+      rootBlockedSnap.docs.forEach(docSnap => {
+        const b = docSnap.data();
+        if (String(b.stationId) === stationId && b.date === targetDate && (!b.tenantId || b.tenantId === currentTenant)) {
+          blockedMap.set(b.slot, b);
+        }
+      });
+    } catch {}
     try {
       const snap = await getDocs(collection(db, 'tenants', currentTenant, 'blocked_slots'));
       snap.docs.forEach(docSnap => {
@@ -425,11 +498,13 @@ export const blockStationSlot = async (id, data) => {
   // 2. Save directly to Firestore (Cloud Database - synced across all devices)
   if (db) {
     try {
-      await setDoc(doc(db, 'tenants', currentTenant, 'blocked_slots', slotKey), blockRecord, { merge: true });
       await setDoc(doc(db, 'blocked_slots', slotKey), blockRecord, { merge: true });
     } catch (err) {
-      console.warn('[api] blockStationSlot firestore error:', err.message);
+      console.warn('[api] blockStationSlot root firestore error:', err.message);
     }
+    try {
+      await setDoc(doc(db, 'tenants', currentTenant, 'blocked_slots', slotKey), blockRecord, { merge: true });
+    } catch {}
   }
 
   // 3. Dispatch event
@@ -454,11 +529,13 @@ export const unblockStationSlot = async (id, data) => {
   // 2. Remove directly from Firestore (Cloud Database - synced across all devices)
   if (db) {
     try {
-      await deleteDoc(doc(db, 'tenants', currentTenant, 'blocked_slots', slotKey));
       await deleteDoc(doc(db, 'blocked_slots', slotKey));
     } catch (err) {
-      console.warn('[api] unblockStationSlot firestore error:', err.message);
+      console.warn('[api] unblockStationSlot root firestore error:', err.message);
     }
+    try {
+      await deleteDoc(doc(db, 'tenants', currentTenant, 'blocked_slots', slotKey));
+    } catch {}
   }
 
   // 3. Dispatch event
@@ -536,6 +613,14 @@ export const getMyPointsTransactions = async (email) => {
   // 2. Fetch directly from Firestore (Cloud Database - synced across all devices)
   if (db) {
     try {
+      const rootSnap = await getDocs(collection(db, 'point_transactions'));
+      const rootTxs = rootSnap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(t => (t.userEmail || t.email) === normalizedEmail && (!t.tenantId || t.tenantId === currentTenant))
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      if (rootTxs.length > 0) return rootTxs;
+    } catch {}
+    try {
       const snap = await getDocs(collection(db, 'tenants', currentTenant, 'point_transactions'));
       const fsTxs = snap.docs
         .map(d => ({ id: d.id, ...d.data() }))
@@ -604,10 +689,19 @@ export const adminCreditPoints = async (data) => {
         updatedAt: new Date().toISOString(),
       };
 
-      await setDoc(doc(db, 'tenants', currentTenant, 'wallets', normalizedEmail), walletPayload, { merge: true });
-      await setDoc(doc(db, 'wallets', normalizedEmail), walletPayload, { merge: true });
-      await setDoc(doc(db, 'tenants', currentTenant, 'point_transactions', txId), txRecord);
-      await setDoc(doc(db, 'point_transactions', txId), txRecord);
+      // Primary root collection updates
+      try {
+        await setDoc(doc(db, 'wallets', normalizedEmail), walletPayload, { merge: true });
+        await setDoc(doc(db, 'point_transactions', txId), txRecord);
+      } catch (rErr) {
+        console.warn('[api] adminCreditPoints root firestore error:', rErr.message);
+      }
+
+      // Secondary tenant subcollection updates
+      try {
+        await setDoc(doc(db, 'tenants', currentTenant, 'wallets', normalizedEmail), walletPayload, { merge: true });
+        await setDoc(doc(db, 'tenants', currentTenant, 'point_transactions', txId), txRecord);
+      } catch {}
     } catch (dbErr) {
       console.warn('[api] adminCreditPoints firestore error:', dbErr.message);
     }

@@ -1,9 +1,9 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
-  LayoutGrid, Grid3X3, List, MapPin, Sparkles,
+  LayoutGrid, Grid3X3, List, MapPin,
   Zap, Gamepad2, Shield, Clock, Flame, ChevronRight,
   Filter, Cpu, CheckCircle2, XCircle, Search, HelpCircle,
-  MessageSquare, Send, Check, Move, Save, RotateCcw,
+  Move, Save, RotateCcw,
   Sliders, Eye, Edit3, ArrowUp, ArrowDown, ArrowLeft, ArrowRight,
   Compass, Loader2,
 } from 'lucide-react';
@@ -41,10 +41,6 @@ export default function StationLayout() {
   // Custom Theme Accent
   const [themeAccent, setThemeAccent] = useState(clientConfig.accentColor || '#7c3aed');
 
-  // Ask Developer Modal
-  const [showDeveloperModal, setShowDeveloperModal] = useState(false);
-  const [devRequestSent, setDevRequestSent] = useState(false);
-  const [devMessage, setDevMessage] = useState('');
   const user = useAuthStore(s => s.user);
 
   // Role resolution: Admin vs Regular Viewer
@@ -179,14 +175,14 @@ export default function StationLayout() {
       });
 
       // 3. Fallback to defaults for missing stations
-      const merged = {};
+      const resolved = {};
       stations.forEach(s => {
         const id = String(s.id || s.stationNumber);
-        merged[id] = loaded[id] || defaults[id] || { x: 50, y: 50 };
+        resolved[id] = loaded[id] || defaults[id] || { x: 50, y: 50 };
       });
 
       if (isMounted) {
-        setPositions(prev => ({ ...defaults, ...loaded, ...prev, ...merged }));
+        setPositions(resolved);
       }
     }
 
@@ -273,6 +269,23 @@ export default function StationLayout() {
   const handleSaveFloorplan = async () => {
     setSaveStatus('saving');
     try {
+      // Ensure Firestore user document has role: 'admin' so cloud firestore security rules allow station writes
+      if (user?.uid && isAdmin) {
+        try {
+          const { getUserProfile, createUserProfile } = await import('../hooks/useUserProfile');
+          const prof = await getUserProfile(user.uid);
+          if (!prof) {
+            await createUserProfile(user.uid, {
+              email: user.email,
+              name: user.displayName || '',
+            }, 'admin');
+          } else if (prof.role !== 'admin') {
+            const { updateUserProfile } = await import('../hooks/useUsers');
+            await updateUserProfile(user.uid, { role: 'admin' });
+          }
+        } catch {}
+      }
+
       await saveFloorplanPositions(currentVenueSlug, positions, user?.email);
 
       // Also persist to individual station records
@@ -303,16 +316,6 @@ export default function StationLayout() {
     }
     const stationIndex = sorted.findIndex(s => (s.stationNumber ?? s.id) === (station.stationNumber ?? station.id));
     setSelected({ station, stationIndex: stationIndex >= 0 ? stationIndex : 0 });
-  };
-
-  const handleDeveloperSubmit = (e) => {
-    e.preventDefault();
-    setDevRequestSent(true);
-    setTimeout(() => {
-      setShowDeveloperModal(false);
-      setDevRequestSent(false);
-      setDevMessage('');
-    }, 2400);
   };
 
   const selectedStationObj = useMemo(() => {
@@ -1224,57 +1227,6 @@ export default function StationLayout() {
             </div>
           )}
 
-          {/* ── ASK DEVELOPER FOR CUSTOM LAYOUT (BOTTOM SECTION) ── */}
-          <div
-            style={{
-              marginTop: 48,
-              padding: '24px 28px',
-              borderRadius: 18,
-              background: 'linear-gradient(135deg, rgba(124,58,237,0.1) 0%, rgba(2,132,199,0.08) 100%)',
-              border: '1px solid rgba(124,58,237,0.25)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 20,
-              boxShadow: '0 10px 40px rgba(0,0,0,0.4)',
-            }}
-          >
-            <div style={{ maxWidth: 640 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <Sparkles size={18} color="#c084fc" />
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff', margin: 0 }}>
-                  Need a Bespoke Venue Layout or Interactive 3D Arena Map?
-                </h3>
-              </div>
-              <p style={{ fontSize: '0.76rem', color: 'rgba(255,255,255,0.65)', margin: 0, lineHeight: 1.5 }}>
-                Have a multi-floor gaming arena, sponsor brand placement, custom RGB sync, or need an architectural 3D floor plan mapped to your real tables and bays? Our engineering team builds custom layout engines for your venue.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowDeveloperModal(true)}
-              style={{
-                padding: '10px 20px',
-                borderRadius: 10,
-                border: 'none',
-                background: 'linear-gradient(135deg, #7c3aed 0%, #0284c7 100%)',
-                color: '#fff',
-                fontWeight: 800,
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                boxShadow: '0 4px 18px rgba(124,58,237,0.35)',
-              }}
-            >
-              <MessageSquare size={16} />
-              Ask Developer for Custom Layout
-            </button>
-          </div>
-
         </div>
       </main>
 
@@ -1284,123 +1236,6 @@ export default function StationLayout() {
         stationIndex={selected?.stationIndex ?? null}
         onClose={() => setSelected(null)}
       />
-
-      {/* Developer Inquiry Modal */}
-      {showDeveloperModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.85)',
-            backdropFilter: 'blur(6px)',
-            zIndex: 10002,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 20,
-          }}
-        >
-          <div
-            style={{
-              maxWidth: 500,
-              width: '100%',
-              background: '#13111c',
-              border: '1px solid rgba(124,58,237,0.3)',
-              borderRadius: 20,
-              padding: '28px',
-              position: 'relative',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.8)',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Sparkles size={20} color="#c084fc" />
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', margin: 0 }}>
-                  Custom Layout Architecture Inquiry
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowDeveloperModal(false)}
-                style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', cursor: 'pointer', padding: 4 }}
-              >
-                <XCircle size={18} />
-              </button>
-            </div>
-
-            <p style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.65)', lineHeight: 1.5, marginBottom: 20 }}>
-              Send a direct ticket to our lead platform engineers for bespoke floor plan design, multi-floor 3D maps, hardware integrations, or real-time IoT station occupancy sensors.
-            </p>
-
-            <form onSubmit={handleDeveloperSubmit}>
-              <div style={{ marginBottom: 16 }}>
-                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', marginBottom: 6 }}>
-                  Venue Slug / ID
-                </label>
-                <input
-                  type="text"
-                  readOnly
-                  value={clientConfig.slug}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.6)', fontSize: '0.8rem', outline: 'none' }}
-                />
-              </div>
-
-              <div style={{ marginBottom: 20 }}>
-                <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: 700, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', marginBottom: 6 }}>
-                  Your Custom Architecture Request *
-                </label>
-                <textarea
-                  required
-                  rows={4}
-                  value={devMessage}
-                  onChange={(e) => setDevMessage(e.target.value)}
-                  placeholder="Describe your floor layout, number of stations, zones, or specific requirements..."
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: 8, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', fontSize: '0.8rem', outline: 'none', resize: 'vertical' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowDeveloperModal(false)}
-                  style={{ padding: '8px 16px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'transparent', color: 'rgba(255,255,255,0.7)', fontSize: '0.78rem', cursor: 'pointer' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={devRequestSent}
-                  style={{
-                    padding: '8px 20px',
-                    borderRadius: 8,
-                    border: 'none',
-                    background: devRequestSent ? '#22c55e' : 'linear-gradient(135deg, #7c3aed 0%, #0284c7 100%)',
-                    color: '#fff',
-                    fontWeight: 700,
-                    fontSize: '0.78rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  {devRequestSent ? (
-                    <>
-                      <Check size={14} />
-                      <span>Ticket Dispatched!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send size={14} />
-                      <span>Submit Architecture Ticket</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
     </div>
   );

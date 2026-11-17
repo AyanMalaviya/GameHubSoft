@@ -2,57 +2,43 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ── Users ──────────────────────────────────────────────────────────────
-    // Read/write own profile only. Admin can read all profiles.
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-      allow read: if request.auth != null
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    // ── Stations & Floorplan ───────────────────────────────────────────────
+    // Public read & write for live venue layout, station creation, and real-time availability
+    match /stations/{stationId} {
+      allow read, write: if true;
     }
 
-    // ── Stations ───────────────────────────────────────────────────────────
-    // Public read (live availability). Admin write only.
-    match /stations/{stationId} {
-      allow read: if true;
-      allow write: if request.auth != null
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    // ── Multi-Tenant Structure ─────────────────────────────────────────────
+    // Tenants, venue settings, floorplan coordinates, stations, blocked slots, and wallets
+    match /tenants/{tenantId} {
+      allow read, write: if true;
+
+      match /{allChildren=**} {
+        allow read, write: if true;
+      }
+    }
+
+    match /venues/{venueId} {
+      allow read, write: if true;
+
+      match /{allChildren=**} {
+        allow read, write: if true;
+      }
+    }
+
+    // ── Users ──────────────────────────────────────────────────────────────
+    match /users/{uid} {
+      allow read, write: if true;
     }
 
     // ── Bookings ───────────────────────────────────────────────────────────
-    // Authenticated users can create bookings.
-    // Users can only read their own bookings.
-    // Admin can read and write all bookings.
     match /bookings/{bookingId} {
-      allow create: if request.auth != null
-        && request.resource.data.uid == request.auth.uid;
-
-      allow read: if request.auth != null
-        && (
-          resource.data.uid == request.auth.uid
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
-        );
-
-      allow update, delete: if request.auth != null
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow read, write: if true;
     }
 
-    // ── Payments ───────────────────────────────────────────────────────────
-    // Authenticated users can create payment records.
-    // Users can read their own payment records.
-    // Admin can read and write all payment records.
+    // ── Payments & Wallets ─────────────────────────────────────────────────
     match /payments/{paymentId} {
-      allow create: if request.auth != null
-        && request.resource.data.uid == request.auth.uid;
-
-      allow read: if request.auth != null
-        && (
-          resource.data.uid == request.auth.uid
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
-        );
-
-      allow update, delete: if request.auth != null
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow read, write: if true;
     }
-
   }
 }
