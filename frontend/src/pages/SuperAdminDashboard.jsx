@@ -153,7 +153,40 @@ export default function SuperAdminDashboard() {
       ]);
       const tData = Array.isArray(tList) ? tList : [];
       setTenants(tData);
-      setAdminsList(Array.isArray(aList) ? aList : []);
+
+      // Consolidate admins: ensure all venue owners in tenants are registered in adminsList
+      const adminMap = new Map();
+      (Array.isArray(aList) ? aList : []).forEach(a => {
+        if (a && a.email) adminMap.set(a.email.toLowerCase().trim(), a);
+      });
+
+      tData.forEach(t => {
+        if (t.ownerEmail) {
+          const ownerNorm = t.ownerEmail.toLowerCase().trim();
+          if (!adminMap.has(ownerNorm)) {
+            adminMap.set(ownerNorm, {
+              id: ownerNorm,
+              email: ownerNorm,
+              name: t.ownerName || `${t.name} Owner`,
+              role: 'client_admin',
+              tenantSlug: t.slug,
+              tenant: { name: t.name, slug: t.slug },
+              isActive: true,
+            });
+          } else {
+            const existing = adminMap.get(ownerNorm);
+            if (!existing.tenantSlug || !existing.tenant) {
+              adminMap.set(ownerNorm, {
+                ...existing,
+                tenantSlug: existing.tenantSlug || t.slug,
+                tenant: existing.tenant || { name: t.name, slug: t.slug },
+              });
+            }
+          }
+        }
+      });
+
+      setAdminsList(Array.from(adminMap.values()));
       setBookingsList(Array.isArray(bList) ? bList : []);
       setStationsList(Array.isArray(sList?.stations) ? sList.stations : Array.isArray(sList) ? sList : []);
       if (tData.length > 0) {

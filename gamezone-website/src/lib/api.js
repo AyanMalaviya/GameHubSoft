@@ -13,6 +13,7 @@ import { auth, db } from './firebase';
 import { signOut } from 'firebase/auth';
 import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { getStoredVenueSlug } from '../config/clientConfig';
+import { SUPER_ADMIN_EMAILS, CLIENT_ADMINS } from '../config/rolesConfig';
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 const API_KEY = import.meta.env.VITE_API_KEY ?? null;
@@ -500,11 +501,55 @@ export const listAdminUsers = async () => {
 
   const localAdmins = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
   const map = new Map();
-  [...localAdmins, ...firestoreAdmins, ...backendAdmins].forEach(a => {
-    if (a && a.email) map.set(a.email.toLowerCase().trim(), { ...a, id: a.email });
+
+  // 1. Seed baseline Super Admins from configuration (guaranteed cross-device consistency)
+  (SUPER_ADMIN_EMAILS || []).forEach(email => {
+    const norm = email.toLowerCase().trim();
+    map.set(norm, {
+      id: norm,
+      email: norm,
+      name: 'Platform Super Admin',
+      role: 'super_admin',
+      tenantSlug: null,
+      isActive: true,
+      isPermanent: true,
+    });
   });
 
-  return Array.from(map.values());
+  // 2. Seed baseline Client Admins from configuration
+  Object.entries(CLIENT_ADMINS || {}).forEach(([email, slug]) => {
+    const norm = email.toLowerCase().trim();
+    if (!map.has(norm)) {
+      map.set(norm, {
+        id: norm,
+        email: norm,
+        name: `${slug} Owner`,
+        role: 'client_admin',
+        tenantSlug: slug,
+        isActive: true,
+      });
+    }
+  });
+
+  // 3. Merge local, Firestore, and backend records (overriding with newer/explicit details)
+  [...localAdmins, ...firestoreAdmins, ...backendAdmins].forEach(a => {
+    if (a && a.email) {
+      const norm = a.email.toLowerCase().trim();
+      const existing = map.get(norm) || {};
+      map.set(norm, { ...existing, ...a, id: norm, email: norm });
+    }
+  });
+
+  const combined = Array.from(map.values());
+
+  // Cache to device localStorage for offline resilience
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      localStorage.setItem('ghs_local_admins', JSON.stringify(combined));
+    } catch {}
+  }
+
+  return combined;
 };
 
 export const createAdminUser = async (data) => {
