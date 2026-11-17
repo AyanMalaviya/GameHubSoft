@@ -5,7 +5,7 @@ import {
   Gamepad2, Clock, CheckCircle2, AlertTriangle,
   Plus, Trash2, Edit3, Save, RefreshCw, Download,
   Lock, Unlock, QrCode, Coins, UserCheck, XCircle, Search,
-  Sparkles, LayoutGrid, MessageSquare, Send,
+  Sparkles, LayoutGrid, MessageSquare, Send, Check,
 } from 'lucide-react';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { auth, adminGoogleProvider } from '../lib/firebase';
@@ -64,10 +64,17 @@ export default function ClientVenuePortal() {
   const [formType, setFormType] = useState('ps5');
   const [formRate, setFormRate] = useState(100);
   const [formSpecs, setFormSpecs] = useState('');
-  const [formCurrentGame, setFormCurrentGame] = useState('');
   const [formGamesText, setFormGamesText] = useState('');
   const [formActive, setFormActive] = useState(true);
   const [savingStation, setSavingStation] = useState(false);
+
+  // Live Busy Session Modal State
+  const [busyModalStation, setBusyModalStation] = useState(null);
+  const [busyCustomerName, setBusyCustomerName] = useState('');
+  const [busyCustomerPhone, setBusyCustomerPhone] = useState('');
+  const [busyCurrentGame, setBusyCurrentGame] = useState('');
+  const [busyDuration, setBusyDuration] = useState('1 hour');
+  const [savingBusySession, setSavingBusySession] = useState(false);
 
   // Slot Management State
   const [selectedStation, setSelectedStation] = useState(null);
@@ -228,7 +235,6 @@ export default function ClientVenuePortal() {
           type: formType,
           hourlyRate: Number(formRate),
           specs: formSpecs.trim() || null,
-          currentGame: formCurrentGame.trim() || null,
           availableGames,
           isActive: formActive,
         });
@@ -239,7 +245,6 @@ export default function ClientVenuePortal() {
           type: formType,
           hourlyRate: Number(formRate),
           specs: formSpecs.trim() || null,
-          currentGame: formCurrentGame.trim() || null,
           availableGames,
         });
         setActionSuccess(`Station '${formName}' created and added to venue!`);
@@ -251,7 +256,6 @@ export default function ClientVenuePortal() {
       setFormType('ps5');
       setFormRate(100);
       setFormSpecs('');
-      setFormCurrentGame('');
       setFormGamesText('');
       setFormActive(true);
 
@@ -270,10 +274,67 @@ export default function ClientVenuePortal() {
     setFormType(st.type);
     setFormRate(st.hourlyRate);
     setFormSpecs(st.specs || '');
-    setFormCurrentGame(st.currentGame || '');
     setFormGamesText(Array.isArray(st.availableGames) ? st.availableGames.join(', ') : '');
     setFormActive(st.isActive);
     window.scrollTo({ top: 300, behavior: 'smooth' });
+  };
+
+  // Live Busy Session Handlers (Set Current Game + Player Details when Made Busy)
+  const openBusyModal = (st) => {
+    setBusyModalStation(st);
+    setBusyCustomerName('');
+    setBusyCustomerPhone('');
+    const defaultGame = st.preferredGame || (Array.isArray(st.availableGames) && st.availableGames.length > 0 ? st.availableGames[0] : '');
+    setBusyCurrentGame(defaultGame);
+    setBusyDuration('1 hour');
+  };
+
+  const handleConfirmMakeBusy = async (e) => {
+    e.preventDefault();
+    if (!busyModalStation || !busyCustomerName.trim()) return;
+    setSavingBusySession(true);
+    setActionError(null);
+    try {
+      const gameName = busyCurrentGame.trim() || 'Custom Session';
+      const customer = busyCustomerName.trim();
+      const startTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      await updateStation(busyModalStation.id, {
+        status: 'occupied',
+        currentGame: gameName,
+        currentCustomer: customer,
+        customerPhone: busyCustomerPhone.trim() || undefined,
+        sessionStartTime: startTime,
+        sessionDuration: busyDuration,
+      });
+
+      setActionSuccess(`Station '${busyModalStation.name}' is now OCCUPIED (${gameName} - ${customer})!`);
+      setBusyModalStation(null);
+      await loadVenueData();
+    } catch (err) {
+      setActionError(err.message || 'Failed to start session');
+    } finally {
+      setSavingBusySession(false);
+    }
+  };
+
+  const handleEndSession = async (st) => {
+    if (!window.confirm(`End live session for '${st.name}' and mark it AVAILABLE?`)) return;
+    setActionError(null);
+    try {
+      await updateStation(st.id, {
+        status: 'available',
+        currentGame: null,
+        currentCustomer: null,
+        customerPhone: null,
+        sessionStartTime: null,
+        sessionDuration: null,
+      });
+      setActionSuccess(`Station '${st.name}' is now marked AVAILABLE!`);
+      await loadVenueData();
+    } catch (err) {
+      setActionError(err.message || 'Failed to end session');
+    }
   };
 
   // Station Form: Delete
@@ -746,7 +807,6 @@ export default function ClientVenuePortal() {
                       setFormType('ps5');
                       setFormRate(100);
                       setFormSpecs('');
-                      setFormCurrentGame('');
                       setFormGamesText('');
                       setFormActive(true);
                     }}
@@ -867,29 +927,6 @@ export default function ClientVenuePortal() {
 
                 <div>
                   <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
-                    CURRENT GAME (OPTIONAL)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. EA Sports FC 25"
-                    value={formCurrentGame}
-                    onChange={(e) => setFormCurrentGame(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
-                      background: 'rgba(255,255,255,0.06)',
-                      border: '1px solid rgba(255,255,255,0.15)',
-                      color: '#fff',
-                      fontSize: '0.85rem',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
                     AVAILABLE / INSTALLED GAMES (COMMA SEPARATED)
                   </label>
                   <input
@@ -947,7 +984,7 @@ export default function ClientVenuePortal() {
                     padding: '20px',
                     borderRadius: 14,
                     background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.08)',
+                    border: st.status === 'occupied' ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(255,255,255,0.08)',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
@@ -963,29 +1000,99 @@ export default function ClientVenuePortal() {
                           {st.type.toUpperCase()} • ₹{st.hourlyRate}/hr
                         </div>
                       </div>
-                      <span
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                        <span
+                          style={{
+                            padding: '3px 8px',
+                            borderRadius: 6,
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                            letterSpacing: '0.5px',
+                            background: st.status === 'occupied' ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.18)',
+                            color: st.status === 'occupied' ? '#f87171' : '#4ade80',
+                            border: `1px solid ${st.status === 'occupied' ? 'rgba(239,68,68,0.4)' : 'rgba(34,197,94,0.3)'}`,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                          }}
+                        >
+                          <span style={{ width: 6, height: 6, borderRadius: '50%', background: st.status === 'occupied' ? '#ef4444' : '#22c55e' }} />
+                          {st.status === 'occupied' ? 'OCCUPIED' : 'AVAILABLE'}
+                        </span>
+                        {!st.isActive && (
+                          <span style={{ fontSize: '0.62rem', color: '#94a3b8' }}>(Disabled)</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Live Occupied Status Box */}
+                    {st.status === 'occupied' ? (
+                      <div
                         style={{
-                          padding: '2px 8px',
-                          borderRadius: 6,
-                          fontSize: '0.65rem',
-                          fontWeight: 700,
-                          background: st.isActive ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
-                          color: st.isActive ? '#4ade80' : '#f87171',
+                          marginTop: 12,
+                          padding: '10px 12px',
+                          borderRadius: 8,
+                          background: 'rgba(239, 68, 68, 0.08)',
+                          border: '1px solid rgba(239, 68, 68, 0.25)',
                         }}
                       >
-                        {st.isActive ? 'ACTIVE' : 'INACTIVE'}
-                      </span>
-                    </div>
+                        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fca5a5' }}>
+                          🎮 Now Playing: <span style={{ color: '#fff' }}>{st.currentGame || 'Custom Session'}</span>
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', marginTop: 4, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
+                          <span>👤 {st.currentCustomer || 'Walk-in Guest'} {st.customerPhone ? `(${st.customerPhone})` : ''}</span>
+                          <span>⏱️ {st.sessionStartTime || 'Active'} {st.sessionDuration ? `(${st.sessionDuration})` : ''}</span>
+                        </div>
+
+                        <button
+                          onClick={() => handleEndSession(st)}
+                          style={{
+                            marginTop: 10,
+                            width: '100%',
+                            padding: '7px 10px',
+                            borderRadius: 6,
+                            border: '1px solid rgba(239, 68, 68, 0.4)',
+                            background: 'rgba(239, 68, 68, 0.2)',
+                            color: '#fca5a5',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <CheckCircle2 size={13} /> End Session & Free Station
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => openBusyModal(st)}
+                        style={{
+                          marginTop: 12,
+                          width: '100%',
+                          padding: '7px 10px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(34, 197, 94, 0.35)',
+                          background: 'rgba(34, 197, 94, 0.12)',
+                          color: '#4ade80',
+                          fontSize: '0.76rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <Gamepad2 size={13} /> Make Busy with Player Details
+                      </button>
+                    )}
 
                     {st.specs && (
                       <div style={{ marginTop: 12, fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', lineHeight: 1.4 }}>
                         ⚡ {st.specs}
-                      </div>
-                    )}
-
-                    {st.currentGame && (
-                      <div style={{ marginTop: 6, fontSize: '0.72rem', color: '#fbbf24' }}>
-                        🎯 Current: {st.currentGame}
                       </div>
                     )}
 
@@ -1843,6 +1950,232 @@ export default function ClientVenuePortal() {
             bookingId={viewPassId}
             onClose={() => setViewPassId(null)}
           />
+        )}
+
+        {/* Live Make Busy & Player Session Modal */}
+        {busyModalStation && (
+          <div
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              background: 'rgba(0,0,0,0.75)',
+              backdropFilter: 'blur(5px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 9999,
+              padding: 16,
+            }}
+          >
+            <div
+              style={{
+                background: '#120f24',
+                border: '1px solid rgba(255,255,255,0.15)',
+                borderRadius: 16,
+                padding: 24,
+                width: '100%',
+                maxWidth: 480,
+                boxShadow: '0 20px 40px rgba(0,0,0,0.6)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>
+                    🎮 Start Live Session & Make Busy
+                  </h3>
+                  <div style={{ fontSize: '0.75rem', color: '#38bdf8', marginTop: 4 }}>
+                    Station: <strong>{busyModalStation.name}</strong> ({busyModalStation.type.toUpperCase()}) • ₹{busyModalStation.hourlyRate}/hr
+                  </div>
+                </div>
+                <button
+                  onClick={() => setBusyModalStation(null)}
+                  style={{
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    color: 'rgba(255,255,255,0.7)',
+                    borderRadius: 6,
+                    padding: '4px 8px',
+                    cursor: 'pointer',
+                    fontSize: '0.85rem',
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleConfirmMakeBusy}>
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                    PLAYER / CUSTOMER NAME *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Rahul Sharma"
+                    value={busyCustomerName}
+                    onChange={(e) => setBusyCustomerName(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      color: '#fff',
+                      fontSize: '0.85rem',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                    PLAYER PHONE (OPTIONAL)
+                  </label>
+                  <input
+                    type="tel"
+                    placeholder="e.g. +91 98765 43210"
+                    value={busyCustomerPhone}
+                    onChange={(e) => setBusyCustomerPhone(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      color: '#fff',
+                      fontSize: '0.85rem',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                    CURRENT GAME BEING PLAYED *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. EA Sports FC 25, GTA V, Valorant..."
+                    value={busyCurrentGame}
+                    onChange={(e) => setBusyCurrentGame(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(56,189,248,0.3)',
+                      color: '#fff',
+                      fontSize: '0.85rem',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  {Array.isArray(busyModalStation.availableGames) && busyModalStation.availableGames.length > 0 && (
+                    <div style={{ marginTop: 8 }}>
+                      <span style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: 4 }}>
+                        Quick-pick from installed games:
+                      </span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {busyModalStation.availableGames.map((g, idx) => (
+                          <button
+                            type="button"
+                            key={idx}
+                            onClick={() => setBusyCurrentGame(g)}
+                            style={{
+                              background: busyCurrentGame === g ? 'rgba(56,189,248,0.25)' : 'rgba(255,255,255,0.06)',
+                              border: `1px solid ${busyCurrentGame === g ? '#38bdf8' : 'rgba(255,255,255,0.12)'}`,
+                              color: busyCurrentGame === g ? '#38bdf8' : 'rgba(255,255,255,0.8)',
+                              borderRadius: 6,
+                              padding: '3px 8px',
+                              fontSize: '0.68rem',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {g}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ marginBottom: 20 }}>
+                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                    SESSION DURATION
+                  </label>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                    {['30 mins', '1 hour', '2 hours', 'Open'].map((dur) => (
+                      <button
+                        type="button"
+                        key={dur}
+                        onClick={() => setBusyDuration(dur)}
+                        style={{
+                          padding: '7px 4px',
+                          borderRadius: 6,
+                          border: `1px solid ${busyDuration === dur ? '#7c3aed' : 'rgba(255,255,255,0.12)'}`,
+                          background: busyDuration === dur ? 'rgba(124,58,237,0.25)' : 'rgba(255,255,255,0.04)',
+                          color: busyDuration === dur ? '#c4b5fd' : 'rgba(255,255,255,0.7)',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {dur}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button
+                    type="button"
+                    onClick={() => setBusyModalStation(null)}
+                    style={{
+                      flex: 1,
+                      padding: '10px',
+                      borderRadius: 8,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      color: 'rgba(255,255,255,0.7)',
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingBusySession}
+                    style={{
+                      flex: 2,
+                      padding: '10px',
+                      borderRadius: 8,
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                      color: '#fff',
+                      fontSize: '0.85rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    {savingBusySession ? <Loader2 size={16} className="adm-spin" /> : <Gamepad2 size={16} />}
+                    Confirm & Make Busy
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
         )}
       </main>
     </div>
