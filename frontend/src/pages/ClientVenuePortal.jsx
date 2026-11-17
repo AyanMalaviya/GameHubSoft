@@ -18,7 +18,7 @@ import {
 } from '../lib/api';
 import Navbar from '../components/Navbar';
 import { clientConfig, getStoredVenueSlug } from '../config/clientConfig';
-import { CLIENT_ADMINS, SUPER_ADMIN_EMAILS } from '../config/rolesConfig';
+import { CLIENT_ADMINS, SUPER_ADMIN_EMAILS, getUserRole, resolveUserRole } from '../config/rolesConfig';
 import DigitalPassModal from '../components/DigitalPassModal';
 import '../styles/admin.css';
 
@@ -98,6 +98,13 @@ export default function ClientVenuePortal() {
     const normalized = email.toLowerCase().trim();
     // Super admin can access any venue portal
     if (SUPER_ADMIN_EMAILS.includes(normalized)) return true;
+    const role = getUserRole(normalized);
+    if (role.isSuperAdmin) return true;
+    if (role.isClientAdmin) {
+      if (!role.allowedTenant || role.allowedTenant === currentVenueSlug || role.allowedTenant === 'gamezone' || currentVenueSlug === 'gamezone') {
+        return true;
+      }
+    }
     // Client admin must match this venue's assigned slug
     const assigned = CLIENT_ADMINS[normalized];
     return assigned === currentVenueSlug || assigned === 'gamezone';
@@ -106,7 +113,9 @@ export default function ClientVenuePortal() {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
       if (user?.email) {
-        if (isAuthorizedClientAdmin(user.email)) {
+        setAuthLoading(true);
+        const role = await resolveUserRole(user.email);
+        if (isAuthorizedClientAdmin(user.email) || role.isSuperAdmin || (role.isClientAdmin && (!role.allowedTenant || role.allowedTenant === currentVenueSlug || role.allowedTenant === 'gamezone' || currentVenueSlug === 'gamezone'))) {
           setCurrentUser(user);
           setAuthError(null);
         } else {
@@ -159,14 +168,16 @@ export default function ClientVenuePortal() {
     try {
       const result = await signInWithPopup(auth, adminGoogleProvider);
       const email = result.user?.email || '';
-      if (!isAuthorizedClientAdmin(email)) {
+      const role = await resolveUserRole(email);
+      if (isAuthorizedClientAdmin(email) || role.isSuperAdmin || (role.isClientAdmin && (!role.allowedTenant || role.allowedTenant === currentVenueSlug || role.allowedTenant === 'gamezone' || currentVenueSlug === 'gamezone'))) {
+        setCurrentUser(result.user);
+        setAuthError(null);
+      } else {
         await signOut(auth);
         setCurrentUser(null);
         setAuthError(
           `Unauthorized: Google account '${email}' is not an admin for ${clientConfig.brandName}.`
         );
-      } else {
-        setCurrentUser(result.user);
       }
     } catch (err) {
       setAuthError(err.message || 'Login failed');

@@ -24,7 +24,7 @@ import {
 } from '../lib/api';
 import DigitalPassModal from '../components/DigitalPassModal';
 import Navbar from '../components/Navbar';
-import { getUserRole, registerDynamicAdmin } from '../config/rolesConfig';
+import { getUserRole, registerDynamicAdmin, resolveUserRole } from '../config/rolesConfig';
 import '../styles/admin.css';
 
 const GoogleIcon = () => (
@@ -2402,13 +2402,15 @@ export default function AdminDashboard() {
         }
       } catch {}
     }
-    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+    const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (!firebaseUser) {
         sessionStorage.removeItem(SESSION_USER_KEY);
         setAdminUser(null);
       } else {
-        const roleInfo = getUserRole(firebaseUser.email);
-        if (!roleInfo.isSuperAdmin && !roleInfo.isClientAdmin) {
+        const roleInfo = await resolveUserRole(firebaseUser.email);
+        if (roleInfo.isSuperAdmin || roleInfo.isClientAdmin) {
+          setAdminUser({ ...firebaseUser, roleInfo });
+        } else {
           sessionStorage.removeItem(SESSION_USER_KEY);
           setAdminUser(null);
         }
@@ -2449,7 +2451,7 @@ export default function AdminDashboard() {
     try {
       const result  = await signInWithPopup(auth, adminGoogleProvider);
       const email = result.user.email?.toLowerCase().trim();
-      const roleInfo = getUserRole(email);
+      const roleInfo = await resolveUserRole(email);
 
       if (!roleInfo.isSuperAdmin && !roleInfo.isClientAdmin) {
         await signOut(auth);
