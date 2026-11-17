@@ -11,7 +11,7 @@
 
 import { auth, db } from './firebase';
 import { signOut } from 'firebase/auth';
-import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { getStoredVenueSlug } from '../config/clientConfig';
 import { SUPER_ADMIN_EMAILS, CLIENT_ADMINS } from '../config/rolesConfig';
 
@@ -239,6 +239,58 @@ export const deleteStation = async (id) => {
   } catch {}
 
   return { success: true };
+};
+
+export const getFloorplanPositions = async (slug) => {
+  const currentTenant = slug || getStoredVenueSlug() || 'gamezone';
+  let positions = {};
+
+  // 1. Check localStorage
+  try {
+    const cached = localStorage.getItem(`ghs_floorplan_coords_${currentTenant}`);
+    if (cached) positions = { ...positions, ...JSON.parse(cached) };
+  } catch {}
+
+  // 2. Fetch from Firestore
+  if (db) {
+    try {
+      const snap = await getDoc(doc(db, 'tenants', currentTenant, 'settings', 'floorplan'));
+      if (snap.exists() && snap.data().positions) {
+        positions = { ...positions, ...snap.data().positions };
+      }
+    } catch (err) {
+      console.warn('[api] getFloorplanPositions firestore:', err.message);
+    }
+  }
+
+  return positions;
+};
+
+export const saveFloorplanPositions = async (slug, positions, userEmail) => {
+  const currentTenant = slug || getStoredVenueSlug() || 'gamezone';
+
+  // 1. Save to localStorage
+  try {
+    localStorage.setItem(`ghs_floorplan_coords_${currentTenant}`, JSON.stringify(positions));
+  } catch {}
+
+  // 2. Save to Firestore
+  if (db) {
+    try {
+      await setDoc(doc(db, 'tenants', currentTenant, 'settings', 'floorplan'), {
+        positions,
+        updatedAt: new Date().toISOString(),
+        updatedBy: userEmail || 'admin',
+      }, { merge: true });
+      await setDoc(doc(db, 'venues', currentTenant), {
+        floorplanPositions: positions,
+      }, { merge: true });
+    } catch (dbErr) {
+      console.warn('[api] saveFloorplanPositions firestore error:', dbErr.message);
+    }
+  }
+
+  return { success: true, positions };
 };
 
 export const getStationSlots = async (id, date) => {

@@ -58,9 +58,10 @@ function fmtSlot(slotStr) {
 }
 
 function getDisplayName(station, isRacing) {
-  if (station.stationName) return station.stationName;
+  if (station?.name) return station.name;
+  if (station?.stationName) return station.stationName;
   if (isRacing) return 'Racing Simulator';
-  return `PS5 Station ${String(station.id).padStart(2, '0')}`;
+  return station?.stationNumber ? `Station ${station.stationNumber}` : `Station ${station?.id ?? 'Unit'}`;
 }
 
 function colorRgb(cfg) {
@@ -407,7 +408,7 @@ export default function StationModal({ station, stationIndex, onClose, onGameUpd
                   </div>
                   <div>
                     <Dialog.Title style={{ fontFamily: "'Rajdhani','Inter',sans-serif", fontWeight: 700, fontSize: '1.18rem', color: '#fff', lineHeight: 1.2, marginBottom: 5 }}>
-                      {isRacing ? '🏁 Racing Simulator' : displayName}
+                      {displayName}
                     </Dialog.Title>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: 99, background: cfg.bg, border: `1px solid ${cfg.border}` }}>
                       <span style={{ width: 6, height: 6, borderRadius: '50%', background: cfg.color, display: 'inline-block', animation: key !== 'available' ? 'sm-pulse-dot 1.4s ease-in-out infinite' : 'none' }} />
