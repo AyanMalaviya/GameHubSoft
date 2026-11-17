@@ -65,8 +65,30 @@ export default function StationLayout() {
   const currentVenueSlug = useMemo(() => getStoredVenueSlug() || 'gamezone', []);
 
   const sorted = useMemo(() => {
-    return [...stations].sort((a, b) => Number(a.stationNumber ?? a.id) - Number(b.stationNumber ?? b.id));
+    return [...stations].sort((a, b) => {
+      const numA = (typeof a.stationNumber === 'number' || /^\d+$/.test(String(a.stationNumber || ''))) ? Number(a.stationNumber) : 999;
+      const numB = (typeof b.stationNumber === 'number' || /^\d+$/.test(String(b.stationNumber || ''))) ? Number(b.stationNumber) : 999;
+      if (numA !== numB) return numA - numB;
+      const nameA = a.name || a.stationName || '';
+      const nameB = b.name || b.stationName || '';
+      return nameA.localeCompare(nameB);
+    });
   }, [stations]);
+
+  // Clean station display name & unit number helpers
+  const getStationDisplayName = (s) => {
+    if (!s) return 'Station';
+    if (s.name) return s.name;
+    if (s.stationName) return s.stationName;
+    const cleanNum = (typeof s.stationNumber === 'number' || /^\d+$/.test(String(s.stationNumber || ''))) ? s.stationNumber : null;
+    return cleanNum ? `Station ${cleanNum}` : 'Station';
+  };
+
+  const getStationUnitTag = (s) => {
+    if (!s) return '';
+    const cleanNum = (typeof s.stationNumber === 'number' || /^\d+$/.test(String(s.stationNumber || ''))) ? s.stationNumber : null;
+    return cleanNum ? `#${cleanNum}` : '';
+  };
 
   // Extract distinct station types present in the venue
   const stationTypes = useMemo(() => {
@@ -83,8 +105,9 @@ export default function StationLayout() {
     return sorted.filter(s => {
       const type = (s.type || s.stationType || '').toLowerCase();
       const matchesFilter = activeFilter === 'all' || type === activeFilter || (activeFilter === 'racing_sim' && type === 'racing');
+      const stationName = (s.name || s.stationName || '').toLowerCase();
       const matchesSearch = !searchQuery ||
-        s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        stationName.includes(searchQuery.toLowerCase()) ||
         (s.specs && s.specs.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (s.currentGame && s.currentGame.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (s.availableGames && s.availableGames.some(g => g.toLowerCase().includes(searchQuery.toLowerCase())));
@@ -844,7 +867,7 @@ export default function StationLayout() {
                         Selected Battlestation:
                       </span>
                       <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#fff' }}>
-                        {selectedStationObj.name}
+                        {getStationDisplayName(selectedStationObj)}
                       </div>
                     </div>
                   </div>
@@ -1006,7 +1029,7 @@ export default function StationLayout() {
                       {/* Card Header: Unit & Status */}
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                         <span style={{ fontSize: '0.72rem', fontWeight: 800, color: themeAccent, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                          Unit #{s.stationNumber ?? s.id}
+                          {getStationUnitTag(s) ? `Unit ${getStationUnitTag(s)}` : 'Station'}
                         </span>
                         <span
                           style={{
@@ -1029,7 +1052,7 @@ export default function StationLayout() {
 
                       {/* Station Name & Rate */}
                       <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>
-                        {s.name}
+                        {getStationDisplayName(s)}
                       </h3>
                       <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#fbbf24', marginBottom: 12 }}>
                         ₹{s.hourlyRate ?? 100} <span style={{ fontSize: '0.68rem', fontWeight: 500, color: 'rgba(255,255,255,0.4)' }}>/ hour</span>
@@ -1112,12 +1135,12 @@ export default function StationLayout() {
                             }}
                           >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: themeAccent }}>#{s.stationNumber ?? s.id}</span>
+                              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: themeAccent }}>{getStationUnitTag(s)}</span>
                               <span style={{ fontSize: '0.64rem', color: isOccupied ? '#f87171' : '#4ade80', fontWeight: 700 }}>
                                 {isOccupied ? '● IN-GAME' : '● AVAILABLE'}
                               </span>
                             </div>
-                            <h4 style={{ fontSize: '0.92rem', fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>{s.name}</h4>
+                            <h4 style={{ fontSize: '0.92rem', fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>{getStationDisplayName(s)}</h4>
                             <div style={{ fontSize: '0.78rem', color: '#fbbf24', fontWeight: 700 }}>₹{s.hourlyRate}/hr</div>
                           </div>
                         );
@@ -1154,10 +1177,10 @@ export default function StationLayout() {
                       onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                     >
                       <td style={{ padding: '12px 16px', fontWeight: 800, color: themeAccent }}>
-                        #{s.stationNumber ?? s.id}
+                        {getStationUnitTag(s) || '—'}
                       </td>
                       <td style={{ padding: '12px 16px', fontWeight: 600, color: '#fff' }}>
-                        {s.name}
+                        {getStationDisplayName(s)}
                       </td>
                       <td style={{ padding: '12px 16px', color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', fontSize: '0.72rem' }}>
                         {s.type}

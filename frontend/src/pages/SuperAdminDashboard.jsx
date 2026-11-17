@@ -1425,7 +1425,7 @@ export default function SuperAdminDashboard() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div>
                       <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#fff', margin: 0 }}>
-                        {st.name}
+                        {st.name || st.stationName || (typeof st.stationNumber === 'number' ? `Station ${st.stationNumber}` : 'Station')}
                       </h3>
                       <div style={{ fontSize: '0.66rem', color: '#38bdf8', marginTop: 2 }}>
                         {st.type.toUpperCase()} • ₹{st.hourlyRate}/hr
@@ -1617,7 +1617,7 @@ export default function SuperAdminDashboard() {
                     Manage Slot Availability
                   </h3>
                   <div style={{ fontSize: '0.7rem', color: '#38bdf8', marginTop: 2 }}>
-                    {slotStation.name} • ₹{slotStation.hourlyRate}/hr
+                    {slotStation.name || slotStation.stationName || (typeof slotStation.stationNumber === 'number' ? `Station ${slotStation.stationNumber}` : 'Station')} • ₹{slotStation.hourlyRate}/hr
                   </div>
                 </div>
                 <button

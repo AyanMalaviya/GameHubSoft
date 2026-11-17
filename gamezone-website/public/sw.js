@@ -17,8 +17,8 @@
  *   OR: if user ignores, the update applies on the next browser restart.
  */
 
-const CACHE_NAME    = 'gz-shell-v1';
-const ASSET_CACHE   = 'gz-assets-v1';
+const CACHE_NAME    = 'gz-shell-v2';
+const ASSET_CACHE   = 'gz-assets-v2';
 
 const SHELL_URLS = [
   '/',
@@ -104,9 +104,4 @@ self.addEventListener('fetch', event => {
   );
 });
 
-// ─── Notify clients when a new SW is waiting ──────────────────────────────────
-self.addEventListener('install', () => {
-  self.clients.matchAll({ includeUncontrolled: true }).then(clients => {
-    clients.forEach(client => client.postMessage('UPDATE_READY'));
-  });
-});
+

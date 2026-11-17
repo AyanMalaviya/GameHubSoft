@@ -48,11 +48,11 @@ export default function WalletPassbookModal({ isOpen, onClose }) {
     setLoading(true);
     try {
       const [balRes, histRes] = await Promise.all([
-        getPointsBalance(userEmail).catch(() => ({ pointsBalance: 0 })),
+        getPointsBalance(userEmail).catch(() => ({ pointsBalance: 0, balance: 0 })),
         getMyPointsTransactions(userEmail).catch(() => []),
       ]);
-      setPoints(balRes?.pointsBalance ?? 0);
-      setHistory(Array.isArray(histRes) ? histRes : []);
+      setPoints(balRes?.pointsBalance ?? balRes?.balance ?? 0);
+      setHistory(Array.isArray(histRes) ? histRes : (histRes?.transactions || []));
     } catch (err) {
       console.warn('[WalletPassbook] Failed to load data:', err.message);
     } finally {
@@ -64,6 +64,11 @@ export default function WalletPassbookModal({ isOpen, onClose }) {
     if (isOpen && userEmail) {
       loadWalletData();
     }
+    const handlePointsUpdated = () => {
+      if (isOpen && userEmail) loadWalletData();
+    };
+    window.addEventListener('points_updated', handlePointsUpdated);
+    return () => window.removeEventListener('points_updated', handlePointsUpdated);
   }, [isOpen, userEmail, loadWalletData]);
 
   if (!isOpen) return null;

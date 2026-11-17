@@ -67,8 +67,15 @@ export default function StationCircle({
   const key = isRacing ? 'racing' : (isOccupied ? 'occupied' : 'available');
   const s = S[key];
 
-  // Fix: Show the actual station name prominently!
-  const displayName = station?.name || station?.stationName || (station?.stationNumber ? `Station ${station.stationNumber}` : `Station ${station?.id ?? 'Unit'}`);
+  // Clean name & clean unit number (avoid raw mongo/uuid hashes like st_1739...)
+  const cleanNumber = (typeof station?.stationNumber === 'number' || (/^\d+$/).test(String(station?.stationNumber || '')))
+    ? station.stationNumber
+    : null;
+  const rawId = String(station?.id || '');
+  const idNumberMatch = rawId.match(/^(\d+)$/) || rawId.match(/_(\d+)$/);
+  const fallbackNum = cleanNumber ?? (idNumberMatch ? idNumberMatch[1] : null);
+
+  const displayName = station?.name || station?.stationName || (fallbackNum ? `Station ${fallbackNum}` : 'Station');
   const gameLabel = station?.currentGame || (station?.activeSlot && station?.activeGame ? station.activeGame : null);
   const rate = station?.hourlyRate ?? 100;
 
@@ -170,18 +177,20 @@ export default function StationCircle({
           {getStationIcon(station, isRacing)}
         </div>
 
-        {/* Small subtle unit tag */}
-        <span style={{
-          position: 'absolute',
-          bottom: 2,
-          fontSize: '0.52rem',
-          fontWeight: 800,
-          color: 'rgba(255,255,255,0.7)',
-          fontFamily: "'Rajdhani', sans-serif",
-          lineHeight: 1,
-        }}>
-          #{station?.stationNumber ?? station?.id}
-        </span>
+        {/* Small subtle unit tag - only if a clean numeric value exists */}
+        {fallbackNum && (
+          <span style={{
+            position: 'absolute',
+            bottom: 2,
+            fontSize: '0.52rem',
+            fontWeight: 800,
+            color: 'rgba(255,255,255,0.7)',
+            fontFamily: "'Rajdhani', sans-serif",
+            lineHeight: 1,
+          }}>
+            #{fallbackNum}
+          </span>
+        )}
 
         {/* Edit move indicator overlay */}
         {isEditMode && (

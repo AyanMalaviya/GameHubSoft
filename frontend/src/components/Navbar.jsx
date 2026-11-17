@@ -89,8 +89,21 @@ export default function Navbar() {
   useEffect(() => {
     if (!user?.email) { setPoints(0); return; }
     getPointsBalance(user.email)
-      .then(res => setPoints(res?.pointsBalance ?? 0))
+      .then(res => setPoints(res?.pointsBalance ?? res?.balance ?? 0))
       .catch(() => {});
+
+    const handlePointsUpdated = (e) => {
+      if (e.detail?.newBalance !== undefined) {
+        setPoints(e.detail.newBalance);
+      } else if (user?.email) {
+        getPointsBalance(user.email)
+          .then(res => setPoints(res?.pointsBalance ?? res?.balance ?? 0))
+          .catch(() => {});
+      }
+    };
+
+    window.addEventListener('points_updated', handlePointsUpdated);
+    return () => window.removeEventListener('points_updated', handlePointsUpdated);
   }, [user?.email, location.pathname, walletOpen]);
 
   useEffect(() => {

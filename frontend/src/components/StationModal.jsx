@@ -61,7 +61,8 @@ function getDisplayName(station, isRacing) {
   if (station?.name) return station.name;
   if (station?.stationName) return station.stationName;
   if (isRacing) return 'Racing Simulator';
-  return station?.stationNumber ? `Station ${station.stationNumber}` : `Station ${station?.id ?? 'Unit'}`;
+  const cleanNum = (typeof station?.stationNumber === 'number' || /^\d+$/.test(String(station?.stationNumber || ''))) ? station.stationNumber : null;
+  return cleanNum ? `Station ${cleanNum}` : 'Station';
 }
 
 function colorRgb(cfg) {

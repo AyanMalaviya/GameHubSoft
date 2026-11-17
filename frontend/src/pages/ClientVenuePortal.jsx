@@ -1005,10 +1005,10 @@ export default function ClientVenuePortal() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div>
                         <h3 style={{ fontSize: '0.92rem', fontWeight: 700, color: '#fff', margin: 0 }}>
-                          {st.name}
+                          {st.name || st.stationName || (typeof st.stationNumber === 'number' ? `Station ${st.stationNumber}` : 'Station')}
                         </h3>
                         <div style={{ fontSize: '0.66rem', color: '#38bdf8', marginTop: 2 }}>
-                          {st.type.toUpperCase()} • ₹{st.hourlyRate}/hr
+                          {(st.type || 'ps5').toUpperCase()} • ₹{st.hourlyRate}/hr
                         </div>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
@@ -1218,7 +1218,7 @@ export default function ClientVenuePortal() {
                   >
                     {stations.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.name} ({s.type.toUpperCase()})
+                        {s.name || s.stationName || (typeof s.stationNumber === 'number' ? `Station ${s.stationNumber}` : 'Station')} ({(s.type || 'ps5').toUpperCase()})
                       </option>
                     ))}
                   </select>
