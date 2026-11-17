@@ -318,8 +318,18 @@ export default function SuperAdminDashboard() {
             <span className="lc-edge lc-bottom" />
             <span className="lc-edge lc-left" />
 
-            <div className="login-shield" style={{ background: 'rgba(236,72,153,0.15)', borderColor: 'rgba(236,72,153,0.4)', color: '#ec4899' }}>
-              <ShieldAlert size={36} />
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
+              <img
+                src="/logos/logo-nexus-hex.svg"
+                alt="GameHubSoft"
+                style={{
+                  width: 88,
+                  height: 88,
+                  borderRadius: 18,
+                  boxShadow: '0 0 30px rgba(139, 92, 246, 0.45)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                }}
+              />
             </div>
 
             <h1 className="login-title" style={{ color: '#fff', letterSpacing: '0.08em' }}>SUPER ADMIN CONSOLE</h1>

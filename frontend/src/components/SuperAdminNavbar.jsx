@@ -23,22 +23,17 @@ export default function SuperAdminNavbar({ currentUser, onLogout }) {
       <div style={{ maxWidth: 1280, width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         {/* Brand */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div
+          <img
+            src="/logos/logo-nexus-hex.svg"
+            alt="GameHubSoft Logo"
             style={{
-              width: 38,
-              height: 38,
+              width: 42,
+              height: 42,
               borderRadius: 10,
-              background: 'linear-gradient(135deg, rgba(236,72,153,0.2) 0%, rgba(168,85,247,0.2) 100%)',
-              border: '1px solid rgba(236,72,153,0.4)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#ec4899',
-              boxShadow: '0 0 15px rgba(236,72,153,0.3)',
+              filter: 'drop-shadow(0 0 12px rgba(139, 92, 246, 0.6))',
+              objectFit: 'contain',
             }}
-          >
-            <ShieldCheck size={22} />
-          </div>
+          />
 
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
