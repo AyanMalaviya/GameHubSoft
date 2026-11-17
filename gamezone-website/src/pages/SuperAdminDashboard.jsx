@@ -576,12 +576,12 @@ export default function SuperAdminDashboard() {
       <NeonBg />
       <SuperAdminNavbar currentUser={currentUser} onLogout={handleLogout} />
 
-      <main className="adm-main" style={{ position: 'relative', zIndex: 1, maxWidth: 1280, margin: '0 auto', padding: '100px 20px 60px' }}>
+      <main className="adm-main" style={{ position: 'relative', zIndex: 1, maxWidth: 1280, margin: '0 auto', padding: 'clamp(70px, 8vw, 95px) clamp(10px, 2.5vw, 20px) 45px' }}>
         {/* Top Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28, flexWrap: 'wrap', gap: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, flexWrap: 'wrap', gap: 12 }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <h1 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#fff', margin: 0, letterSpacing: '0.02em' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h1 className="super-admin-title" style={{ fontSize: 'clamp(1.1rem, 3.5vw, 1.35rem)', fontWeight: 800, color: '#fff', margin: 0, letterSpacing: '0.02em' }}>
                 SUPER ADMIN PLATFORM
               </h1>
               <span
@@ -589,9 +589,9 @@ export default function SuperAdminDashboard() {
                   background: 'rgba(236,72,153,0.2)',
                   border: '1px solid #ec4899',
                   color: '#f472b6',
-                  padding: '3px 10px',
+                  padding: '2px 7px',
                   borderRadius: 99,
-                  fontSize: '0.7rem',
+                  fontSize: '0.62rem',
                   fontWeight: 800,
                   letterSpacing: '0.08em',
                 }}
@@ -599,47 +599,47 @@ export default function SuperAdminDashboard() {
                 MASTER ACCESS
               </span>
             </div>
-            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.82rem', marginTop: 4 }}>
+            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.72rem', marginTop: 3 }}>
               Signed in as <strong>{currentUser.email}</strong> • Global Multi-Tenant Control
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={loadPlatformData}
               disabled={loadingData}
               style={{
-                padding: '8px 14px',
-                borderRadius: 8,
+                padding: '6px 11px',
+                borderRadius: 6,
                 background: 'rgba(255,255,255,0.06)',
                 border: '1px solid rgba(255,255,255,0.12)',
                 color: '#fff',
-                fontSize: '0.8rem',
+                fontSize: '0.72rem',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 6,
+                gap: 5,
               }}
             >
-              <RefreshCw size={14} className={loadingData ? 'adm-spin' : ''} />
+              <RefreshCw size={12} className={loadingData ? 'adm-spin' : ''} />
               Refresh Data
             </button>
             <button
               onClick={handleLogout}
               style={{
-                padding: '8px 14px',
-                borderRadius: 8,
+                padding: '6px 11px',
+                borderRadius: 6,
                 background: 'rgba(239,68,68,0.15)',
                 border: '1px solid rgba(239,68,68,0.3)',
                 color: '#f87171',
-                fontSize: '0.8rem',
+                fontSize: '0.72rem',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 6,
+                gap: 5,
               }}
             >
-              <LogOut size={14} />
+              <LogOut size={12} />
               Sign Out
             </button>
           </div>
@@ -687,85 +687,89 @@ export default function SuperAdminDashboard() {
         )}
 
         {/* Navigation Tabs */}
-        <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 12, marginBottom: 24, overflowX: 'auto' }}>
+        <div className="adm-tabs-row" style={{ display: 'flex', gap: 6, borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 8, marginBottom: 18, overflowX: 'auto', whiteSpace: 'nowrap' }}>
           <button
             onClick={() => setActiveTab('admins')}
             style={{
-              padding: '8px 16px',
-              borderRadius: 8,
+              padding: '6px 12px',
+              borderRadius: 6,
               border: 'none',
               background: activeTab === 'admins' ? 'rgba(236,72,153,0.2)' : 'transparent',
               color: activeTab === 'admins' ? '#f472b6' : 'rgba(255,255,255,0.6)',
               fontWeight: 700,
-              fontSize: '0.85rem',
+              fontSize: '0.74rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
+              flexShrink: 0,
             }}
           >
-            <Users size={16} />
-            <span>Make & Manage Admins ({adminsList.length})</span>
+            <Users size={14} />
+            <span>Admins ({adminsList.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('venues')}
             style={{
-              padding: '8px 16px',
-              borderRadius: 8,
+              padding: '6px 12px',
+              borderRadius: 6,
               border: 'none',
               background: activeTab === 'venues' ? 'rgba(124,58,237,0.2)' : 'transparent',
               color: activeTab === 'venues' ? '#c084fc' : 'rgba(255,255,255,0.6)',
               fontWeight: 700,
-              fontSize: '0.85rem',
+              fontSize: '0.74rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
+              flexShrink: 0,
             }}
           >
-            <Building2 size={16} />
-            <span>Venues & Domains ({tenants.length})</span>
+            <Building2 size={14} />
+            <span>Venues ({tenants.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('stations')}
             style={{
-              padding: '8px 16px',
-              borderRadius: 8,
+              padding: '6px 12px',
+              borderRadius: 6,
               border: 'none',
               background: activeTab === 'stations' ? 'rgba(56,189,248,0.2)' : 'transparent',
               color: activeTab === 'stations' ? '#38bdf8' : 'rgba(255,255,255,0.6)',
               fontWeight: 700,
-              fontSize: '0.85rem',
+              fontSize: '0.74rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
+              flexShrink: 0,
             }}
           >
-            <Gamepad2 size={16} />
-            <span>All Stations & Slot Availability</span>
+            <Gamepad2 size={14} />
+            <span>Stations & Slots</span>
           </button>
 
           <button
             onClick={() => setActiveTab('bookings')}
             style={{
-              padding: '8px 16px',
-              borderRadius: 8,
+              padding: '6px 12px',
+              borderRadius: 6,
               border: 'none',
               background: activeTab === 'bookings' ? 'rgba(234,179,8,0.2)' : 'transparent',
               color: activeTab === 'bookings' ? '#fbbf24' : 'rgba(255,255,255,0.6)',
               fontWeight: 700,
-              fontSize: '0.85rem',
+              fontSize: '0.74rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
+              flexShrink: 0,
             }}
           >
-            <Clock size={16} />
-            <span>Global Bookings ({bookingsList.length})</span>
+            <Clock size={14} />
+            <span>Bookings ({bookingsList.length})</span>
           </button>
         </div>
 
@@ -774,22 +778,23 @@ export default function SuperAdminDashboard() {
           <div>
             {/* Create Admin Form */}
             <div
+              className="adm-card-wrap"
               style={{
-                padding: '20px 24px',
-                borderRadius: 14,
+                padding: '14px 16px',
+                borderRadius: 10,
                 background: 'rgba(255,255,255,0.03)',
                 border: '1px solid rgba(255,255,255,0.08)',
-                marginBottom: 28,
+                marginBottom: 18,
               }}
             >
-              <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff', margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Plus size={18} color="#ec4899" />
+              <h2 style={{ fontSize: '0.88rem', fontWeight: 700, color: '#fff', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Plus size={15} color="#ec4899" />
                 Grant New Admin Privileges
               </h2>
 
-              <form onSubmit={handleCreateAdmin} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, alignItems: 'end' }}>
+              <form onSubmit={handleCreateAdmin} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, alignItems: 'end' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     ADMIN GOOGLE EMAIL *
                   </label>
                   <input
@@ -800,12 +805,12 @@ export default function SuperAdminDashboard() {
                     onChange={(e) => setNewAdminEmail(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -813,7 +818,7 @@ export default function SuperAdminDashboard() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     ADMIN FULL NAME (OPTIONAL)
                   </label>
                   <input
@@ -823,12 +828,12 @@ export default function SuperAdminDashboard() {
                     onChange={(e) => setNewAdminName(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -836,7 +841,7 @@ export default function SuperAdminDashboard() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     ADMIN ROLE *
                   </label>
                   <select
@@ -844,12 +849,12 @@ export default function SuperAdminDashboard() {
                     onChange={(e) => setNewAdminRole(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: '#151324',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -861,22 +866,22 @@ export default function SuperAdminDashboard() {
 
                 {newAdminRole === 'client_admin' && (
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                    <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                       ASSIGNED VENUE *
                     </label>
                     {tenants.length > 0 ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                         <select
                           value={newAdminTenant}
                           onChange={(e) => setNewAdminTenant(e.target.value)}
                           style={{
                             width: '100%',
-                            padding: '10px 12px',
-                            borderRadius: 8,
+                            padding: '7px 10px',
+                            borderRadius: 6,
                             background: '#151324',
                             border: '1px solid rgba(255,255,255,0.15)',
                             color: '#fff',
-                            fontSize: '0.85rem',
+                            fontSize: '0.75rem',
                             outline: 'none',
                             boxSizing: 'border-box',
                           }}
@@ -897,12 +902,12 @@ export default function SuperAdminDashboard() {
                             onChange={(e) => setCustomTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ''))}
                             style={{
                               width: '100%',
-                              padding: '10px 12px',
-                              borderRadius: 8,
+                              padding: '7px 10px',
+                              borderRadius: 6,
                               background: '#151324',
                               border: '1px solid #7c3aed',
                               color: '#fff',
-                              fontSize: '0.85rem',
+                              fontSize: '0.75rem',
                               outline: 'none',
                               boxSizing: 'border-box',
                             }}
@@ -921,18 +926,18 @@ export default function SuperAdminDashboard() {
                           }}
                           style={{
                             width: '100%',
-                            padding: '10px 12px',
-                            borderRadius: 8,
+                            padding: '7px 10px',
+                            borderRadius: 6,
                             background: '#151324',
                             border: '1px solid rgba(255,255,255,0.15)',
                             color: '#fff',
-                            fontSize: '0.85rem',
+                            fontSize: '0.75rem',
                             outline: 'none',
                             boxSizing: 'border-box',
                           }}
                         />
-                        <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.4)', marginTop: 5 }}>
-                          No venues created yet. Type any venue slug here, or create a venue in the "Platform Venues" tab.
+                        <div style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.4)', marginTop: 4 }}>
+                          No venues created yet. Type any venue slug here, or create a venue in the "Venues" tab.
                         </div>
                       </div>
                     )}
@@ -945,21 +950,21 @@ export default function SuperAdminDashboard() {
                     disabled={creatingAdmin}
                     style={{
                       width: '100%',
-                      padding: '10px 16px',
-                      borderRadius: 8,
+                      padding: '7px 14px',
+                      borderRadius: 6,
                       border: 'none',
                       background: 'linear-gradient(135deg, #ec4899 0%, #db2777 100%)',
                       color: '#fff',
                       fontWeight: 700,
-                      fontSize: '0.85rem',
+                      fontSize: '0.76rem',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 6,
+                      gap: 5,
                     }}
                   >
-                    {creatingAdmin ? <Loader2 size={16} className="adm-spin" /> : <ShieldCheck size={16} />}
+                    {creatingAdmin ? <Loader2 size={13} className="adm-spin" /> : <ShieldCheck size={13} />}
                     Grant Privileges
                   </button>
                 </div>
@@ -967,16 +972,16 @@ export default function SuperAdminDashboard() {
             </div>
 
             {/* Admins Table */}
-            <div style={{ background: 'rgba(255,255,255,0.02)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
+            <div style={{ background: 'rgba(255,255,255,0.02)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.06)', overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.72rem' }}>
                 <thead>
                   <tr style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.5)', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                    <th style={{ padding: '12px 16px' }}>ADMIN EMAIL</th>
-                    <th style={{ padding: '12px 16px' }}>NAME</th>
-                    <th style={{ padding: '12px 16px' }}>ROLE</th>
-                    <th style={{ padding: '12px 16px' }}>ASSIGNED VENUE</th>
-                    <th style={{ padding: '12px 16px' }}>STATUS</th>
-                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>ACTIONS</th>
+                    <th style={{ padding: '8px 10px' }}>ADMIN EMAIL</th>
+                    <th style={{ padding: '8px 10px' }}>NAME</th>
+                    <th style={{ padding: '8px 10px' }}>ROLE</th>
+                    <th style={{ padding: '8px 10px' }}>ASSIGNED VENUE</th>
+                    <th style={{ padding: '8px 10px' }}>STATUS</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>ACTIONS</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -985,23 +990,23 @@ export default function SuperAdminDashboard() {
                     const ownerOfVenue = tenants.find(t => t.ownerEmail && t.ownerEmail.toLowerCase().trim() === emailNorm);
                     return (
                       <tr key={admin.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                        <td style={{ padding: '12px 16px', fontWeight: 600, color: '#fff' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <td style={{ padding: '8px 10px', fontWeight: 600, color: '#fff' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                             <span>{admin.email}</span>
                             {ownerOfVenue && (
                               <span
                                 title={`Registered Owner of '${ownerOfVenue.name}' (${ownerOfVenue.slug})`}
                                 style={{
-                                  fontSize: '0.62rem',
+                                  fontSize: '0.6rem',
                                   background: 'rgba(234,179,8,0.15)',
                                   color: '#fbbf24',
                                   border: '1px solid rgba(234,179,8,0.3)',
-                                  padding: '1px 6px',
+                                  padding: '1px 5px',
                                   borderRadius: 4,
                                   fontWeight: 700,
                                   display: 'inline-flex',
                                   alignItems: 'center',
-                                  gap: 3,
+                                  gap: 2,
                                 }}
                               >
                                 👑 VENUE OWNER
@@ -1009,15 +1014,15 @@ export default function SuperAdminDashboard() {
                             )}
                           </div>
                         </td>
-                        <td style={{ padding: '12px 16px', color: 'rgba(255,255,255,0.7)' }}>
+                        <td style={{ padding: '8px 10px', color: 'rgba(255,255,255,0.7)' }}>
                           {admin.name || '—'}
                         </td>
-                        <td style={{ padding: '12px 16px' }}>
+                        <td style={{ padding: '8px 10px' }}>
                           <span
                             style={{
-                              padding: '3px 8px',
-                              borderRadius: 6,
-                              fontSize: '0.7rem',
+                              padding: '2px 7px',
+                              borderRadius: 5,
+                              fontSize: '0.62rem',
                               fontWeight: 700,
                               background: admin.role === 'super_admin' ? 'rgba(236,72,153,0.15)' : 'rgba(56,189,248,0.15)',
                               color: admin.role === 'super_admin' ? '#f472b6' : '#38bdf8',
@@ -1027,26 +1032,26 @@ export default function SuperAdminDashboard() {
                             {admin.role === 'super_admin' ? 'SUPER ADMIN' : 'CLIENT ADMIN'}
                           </span>
                         </td>
-                        <td style={{ padding: '12px 16px', color: '#c084fc' }}>
+                        <td style={{ padding: '8px 10px', color: '#c084fc' }}>
                           {admin.tenant?.name ? `${admin.tenant.name} (${admin.tenant.slug})` : admin.tenantSlug || 'All Venues'}
                         </td>
-                        <td style={{ padding: '12px 16px' }}>
+                        <td style={{ padding: '8px 10px' }}>
                           <span style={{ color: admin.isActive ? '#4ade80' : '#f87171', fontWeight: 600 }}>
                             {admin.isActive ? '● Active' : '○ Disabled'}
                           </span>
                         </td>
-                        <td style={{ padding: '12px 16px', textAlign: 'right' }}>
-                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                        <td style={{ padding: '8px 10px', textAlign: 'right' }}>
+                          <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
                             <button
                               onClick={() => handleToggleAdminStatus(admin)}
                               title={admin.isActive ? 'Disable Admin' : 'Enable Admin'}
                               style={{
-                                padding: '5px 8px',
-                                borderRadius: 6,
+                                padding: '4px 7px',
+                                borderRadius: 5,
                                 background: 'rgba(255,255,255,0.06)',
                                 border: '1px solid rgba(255,255,255,0.1)',
                                 color: '#fff',
-                                fontSize: '0.72rem',
+                                fontSize: '0.68rem',
                                 cursor: 'pointer',
                               }}
                             >
@@ -1057,35 +1062,35 @@ export default function SuperAdminDashboard() {
                                 disabled
                                 title={`Protected: Venue Owner of '${ownerOfVenue.name}'. To revoke, delete this venue first.`}
                                 style={{
-                                  padding: '5px 8px',
-                                  borderRadius: 6,
+                                  padding: '4px 7px',
+                                  borderRadius: 5,
                                   background: 'rgba(255,255,255,0.04)',
                                   border: '1px solid rgba(255,255,255,0.08)',
                                   color: 'rgba(255,255,255,0.35)',
-                                  fontSize: '0.72rem',
+                                  fontSize: '0.68rem',
                                   cursor: 'not-allowed',
                                   display: 'flex',
                                   alignItems: 'center',
-                                  gap: 4,
+                                  gap: 3,
                                 }}
                               >
-                                <Lock size={11} /> Owner
+                                <Lock size={10} /> Owner
                               </button>
                             ) : (
                               <button
                                 onClick={() => handleDeleteAdmin(admin.id, admin.email)}
                                 title="Revoke Admin"
                                 style={{
-                                  padding: '5px 8px',
-                                  borderRadius: 6,
+                                  padding: '4px 7px',
+                                  borderRadius: 5,
                                   background: 'rgba(239,68,68,0.15)',
                                   border: '1px solid rgba(239,68,68,0.3)',
                                   color: '#f87171',
-                                  fontSize: '0.72rem',
+                                  fontSize: '0.68rem',
                                   cursor: 'pointer',
                                 }}
                               >
-                                <Trash2 size={13} />
+                                <Trash2 size={11} />
                               </button>
                             )}
                           </div>
@@ -1095,7 +1100,7 @@ export default function SuperAdminDashboard() {
                   })}
                   {adminsList.length === 0 && (
                     <tr>
-                      <td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
+                      <td colSpan={6} style={{ padding: '20px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
                         No admins in database yet. Use the form above to grant admin rights.
                       </td>
                     </tr>
@@ -1111,22 +1116,23 @@ export default function SuperAdminDashboard() {
           <div>
             {/* Onboard Venue Form */}
             <div
+              className="adm-card-wrap"
               style={{
-                padding: '20px 24px',
-                borderRadius: 14,
+                padding: '14px 16px',
+                borderRadius: 10,
                 background: 'rgba(255,255,255,0.03)',
                 border: '1px solid rgba(255,255,255,0.08)',
-                marginBottom: 28,
+                marginBottom: 18,
               }}
             >
-              <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff', margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Plus size={18} color="#c084fc" />
+              <h2 style={{ fontSize: '0.88rem', fontWeight: 700, color: '#fff', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Plus size={15} color="#c084fc" />
                 Onboard New Client Website / Venue
               </h2>
 
-              <form onSubmit={handleCreateTenant} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, alignItems: 'end' }}>
+              <form onSubmit={handleCreateTenant} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, alignItems: 'end' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     VENUE SLUG (URL IDENTIFIER) *
                   </label>
                   <input
@@ -1137,12 +1143,12 @@ export default function SuperAdminDashboard() {
                     onChange={(e) => setNewTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -1150,7 +1156,7 @@ export default function SuperAdminDashboard() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     VENUE NAME *
                   </label>
                   <input
@@ -1161,12 +1167,12 @@ export default function SuperAdminDashboard() {
                     onChange={(e) => setNewTenantName(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -1174,7 +1180,7 @@ export default function SuperAdminDashboard() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     CUSTOM DOMAIN (OPTIONAL)
                   </label>
                   <input
@@ -1184,12 +1190,12 @@ export default function SuperAdminDashboard() {
                     onChange={(e) => setNewTenantDomain(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -1197,7 +1203,7 @@ export default function SuperAdminDashboard() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     OWNER GOOGLE EMAIL
                   </label>
                   <input
@@ -1207,12 +1213,12 @@ export default function SuperAdminDashboard() {
                     onChange={(e) => setNewTenantOwner(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -1225,21 +1231,21 @@ export default function SuperAdminDashboard() {
                     disabled={creatingTenant}
                     style={{
                       width: '100%',
-                      padding: '10px 16px',
-                      borderRadius: 8,
+                      padding: '7px 14px',
+                      borderRadius: 6,
                       border: 'none',
                       background: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)',
                       color: '#fff',
                       fontWeight: 700,
-                      fontSize: '0.85rem',
+                      fontSize: '0.76rem',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 6,
+                      gap: 5,
                     }}
                   >
-                    {creatingTenant ? <Loader2 size={16} className="adm-spin" /> : <Building2 size={16} />}
+                    {creatingTenant ? <Loader2 size={13} className="adm-spin" /> : <Building2 size={13} />}
                     Provision Venue
                   </button>
                 </div>
@@ -1247,13 +1253,13 @@ export default function SuperAdminDashboard() {
             </div>
 
             {/* Venues Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
               {tenants.map((t) => (
                 <div
                   key={t.id || t.slug}
                   style={{
-                    padding: '20px',
-                    borderRadius: 14,
+                    padding: '14px 16px',
+                    borderRadius: 12,
                     background: 'rgba(255,255,255,0.03)',
                     border: '1px solid rgba(255,255,255,0.08)',
                     position: 'relative',
@@ -1261,14 +1267,14 @@ export default function SuperAdminDashboard() {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div>
-                      <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#fff', margin: 0 }}>{t.name}</h3>
-                      <div style={{ fontSize: '0.75rem', color: '#a78bfa', marginTop: 2 }}>slug: {t.slug}</div>
+                      <h3 style={{ fontSize: '0.92rem', fontWeight: 700, color: '#fff', margin: 0 }}>{t.name}</h3>
+                      <div style={{ fontSize: '0.68rem', color: '#a78bfa', marginTop: 2 }}>slug: {t.slug}</div>
                     </div>
                     <span
                       style={{
-                        padding: '3px 8px',
-                        borderRadius: 6,
-                        fontSize: '0.65rem',
+                        padding: '2px 7px',
+                        borderRadius: 5,
+                        fontSize: '0.6rem',
                         fontWeight: 700,
                         background: t.isActive ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
                         color: t.isActive ? '#4ade80' : '#f87171',
@@ -1278,57 +1284,57 @@ export default function SuperAdminDashboard() {
                     </span>
                   </div>
 
-                  <div style={{ marginTop: 14, fontSize: '0.78rem', color: 'rgba(255,255,255,0.7)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ marginTop: 10, fontSize: '0.72rem', color: 'rgba(255,255,255,0.7)', display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <div>
                       🌐 Domain: <strong>{t.customDomain || `${t.slug}.myarcade.in`}</strong>
                     </div>
                     <div>
                       👤 Owner: <strong>{t.ownerEmail || 'Unassigned'}</strong>
                     </div>
-                    <div style={{ display: 'flex', gap: 16, marginTop: 4 }}>
+                    <div style={{ display: 'flex', gap: 12, marginTop: 2 }}>
                       <span>🎮 Stations: <strong>{t.stationsCount ?? 0}</strong></span>
                       <span>📅 Bookings: <strong>{t.bookingsCount ?? 0}</strong></span>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: 8, marginTop: 16, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 12 }}>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 12, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 10 }}>
                     <button
                       onClick={() => handleStartEditTenant(t)}
                       style={{
                         flex: 1,
-                        padding: '6px 10px',
-                        borderRadius: 6,
+                        padding: '5px 8px',
+                        borderRadius: 5,
                         background: 'rgba(124,58,237,0.15)',
                         border: '1px solid rgba(124,58,237,0.3)',
                         color: '#c4b5fd',
-                        fontSize: '0.75rem',
+                        fontSize: '0.7rem',
                         fontWeight: 600,
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 5,
+                        gap: 4,
                       }}
                     >
-                      <Edit3 size={13} /> Edit Venue
+                      <Edit3 size={12} /> Edit Venue
                     </button>
                     <button
                       onClick={() => handleDeleteTenant(t)}
                       title={`Delete venue ${t.name}`}
                       style={{
-                        padding: '6px 10px',
-                        borderRadius: 6,
+                        padding: '5px 8px',
+                        borderRadius: 5,
                         background: 'rgba(239,68,68,0.15)',
                         border: '1px solid rgba(239,68,68,0.3)',
                         color: '#f87171',
-                        fontSize: '0.75rem',
+                        fontSize: '0.7rem',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
                         gap: 4,
                       }}
                     >
-                      <Trash2 size={13} /> Delete
+                      <Trash2 size={12} /> Delete
                     </button>
                   </div>
                 </div>
@@ -1340,19 +1346,19 @@ export default function SuperAdminDashboard() {
         {/* ══════════ TAB 3: STATIONS & SLOT AVAILABILITY ══════════ */}
         {activeTab === 'stations' && (
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, flexWrap: 'wrap', gap: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.6)' }}>Select Venue:</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.6)' }}>Select Venue:</span>
                 <select
                   value={selectedTenantSlug}
                   onChange={(e) => setSelectedTenantSlug(e.target.value)}
                   style={{
-                    padding: '6px 12px',
-                    borderRadius: 8,
+                    padding: '5px 10px',
+                    borderRadius: 6,
                     background: '#151324',
                     border: '1px solid rgba(255,255,255,0.15)',
                     color: '#fff',
-                    fontSize: '0.82rem',
+                    fontSize: '0.74rem',
                   }}
                 >
                   {tenants.map((t) => (
@@ -1366,31 +1372,31 @@ export default function SuperAdminDashboard() {
             </div>
 
             {/* Stations Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
               {stationsList.map((st) => (
                 <div
                   key={st.id}
                   style={{
-                    padding: '20px',
-                    borderRadius: 14,
+                    padding: '14px 16px',
+                    borderRadius: 12,
                     background: 'rgba(255,255,255,0.03)',
                     border: '1px solid rgba(255,255,255,0.08)',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div>
-                      <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#fff', margin: 0 }}>
+                      <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#fff', margin: 0 }}>
                         {st.name}
                       </h3>
-                      <div style={{ fontSize: '0.72rem', color: '#38bdf8', marginTop: 2 }}>
+                      <div style={{ fontSize: '0.66rem', color: '#38bdf8', marginTop: 2 }}>
                         {st.type.toUpperCase()} • ₹{st.hourlyRate}/hr
                       </div>
                     </div>
                     <span
                       style={{
-                        padding: '2px 8px',
-                        borderRadius: 6,
-                        fontSize: '0.65rem',
+                        padding: '2px 7px',
+                        borderRadius: 5,
+                        fontSize: '0.6rem',
                         fontWeight: 700,
                         background: st.isActive ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
                         color: st.isActive ? '#4ade80' : '#f87171',
@@ -1401,46 +1407,46 @@ export default function SuperAdminDashboard() {
                   </div>
 
                   {st.specs && (
-                    <div style={{ marginTop: 10, fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)' }}>
+                    <div style={{ marginTop: 8, fontSize: '0.66rem', color: 'rgba(255,255,255,0.6)' }}>
                       ⚡ {st.specs}
                     </div>
                   )}
 
                   {st.availableGames && st.availableGames.length > 0 && (
-                    <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                    <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 3 }}>
                       {st.availableGames.slice(0, 3).map((g, i) => (
-                        <span key={i} style={{ background: 'rgba(255,255,255,0.06)', padding: '2px 6px', borderRadius: 4, fontSize: '0.65rem', color: '#c4b5fd' }}>
+                        <span key={i} style={{ background: 'rgba(255,255,255,0.06)', padding: '2px 5px', borderRadius: 4, fontSize: '0.62rem', color: '#c4b5fd' }}>
                           🎮 {g}
                         </span>
                       ))}
                       {st.availableGames.length > 3 && (
-                        <span style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.4)', padding: '2px 4px' }}>
+                        <span style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.4)', padding: '2px 3px' }}>
                           +{st.availableGames.length - 3} more
                         </span>
                       )}
                     </div>
                   )}
 
-                  <div style={{ marginTop: 16 }}>
+                  <div style={{ marginTop: 12 }}>
                     <button
                       onClick={() => openSlotManagement(st)}
                       style={{
                         width: '100%',
-                        padding: '9px 12px',
-                        borderRadius: 8,
+                        padding: '7px 10px',
+                        borderRadius: 6,
                         border: '1px solid rgba(56,189,248,0.3)',
                         background: 'rgba(56,189,248,0.12)',
                         color: '#38bdf8',
                         fontWeight: 700,
-                        fontSize: '0.8rem',
+                        fontSize: '0.74rem',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 6,
+                        gap: 5,
                       }}
                     >
-                      <Clock size={14} />
+                      <Clock size={12} />
                       Manage Slot Availability
                     </button>
                   </div>
@@ -1453,71 +1459,71 @@ export default function SuperAdminDashboard() {
         {/* ══════════ TAB 4: GLOBAL BOOKINGS ══════════ */}
         {activeTab === 'bookings' && (
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff', margin: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h2 style={{ fontSize: '0.92rem', fontWeight: 700, color: '#fff', margin: 0 }}>
                 Platform Bookings & Ledger
               </h2>
               <button
                 onClick={() => downloadReportCsv('bookings')}
                 style={{
-                  padding: '8px 14px',
-                  borderRadius: 8,
+                  padding: '5px 10px',
+                  borderRadius: 6,
                   background: 'rgba(34,197,94,0.15)',
                   border: '1px solid rgba(34,197,94,0.3)',
                   color: '#4ade80',
-                  fontSize: '0.8rem',
+                  fontSize: '0.72rem',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 6,
+                  gap: 5,
                 }}
               >
-                <Download size={14} />
+                <Download size={12} />
                 Export CSV
               </button>
             </div>
 
-            <div style={{ background: 'rgba(255,255,255,0.02)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
+            <div style={{ background: 'rgba(255,255,255,0.02)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.06)', overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.72rem' }}>
                 <thead>
                   <tr style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.5)', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                    <th style={{ padding: '12px 16px' }}>BOOKING ID</th>
-                    <th style={{ padding: '12px 16px' }}>STATION</th>
-                    <th style={{ padding: '12px 16px' }}>DATE & SLOT</th>
-                    <th style={{ padding: '12px 16px' }}>CUSTOMER</th>
-                    <th style={{ padding: '12px 16px' }}>AMOUNT</th>
-                    <th style={{ padding: '12px 16px' }}>METHOD</th>
-                    <th style={{ padding: '12px 16px' }}>STATUS</th>
+                    <th style={{ padding: '8px 10px' }}>BOOKING ID</th>
+                    <th style={{ padding: '8px 10px' }}>STATION</th>
+                    <th style={{ padding: '8px 10px' }}>DATE & SLOT</th>
+                    <th style={{ padding: '8px 10px' }}>CUSTOMER</th>
+                    <th style={{ padding: '8px 10px' }}>AMOUNT</th>
+                    <th style={{ padding: '8px 10px' }}>METHOD</th>
+                    <th style={{ padding: '8px 10px' }}>STATUS</th>
                   </tr>
                 </thead>
                 <tbody>
                   {bookingsList.map((b) => (
                     <tr key={b.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                      <td style={{ padding: '12px 16px', fontWeight: 600, color: '#fff' }}>
+                      <td style={{ padding: '8px 10px', fontWeight: 600, color: '#fff' }}>
                         GHS-{b.id.slice(0, 6).toUpperCase()}
                       </td>
-                      <td style={{ padding: '12px 16px', color: '#c084fc' }}>
+                      <td style={{ padding: '8px 10px', color: '#c084fc' }}>
                         {b.station?.name || 'Station'}
                       </td>
-                      <td style={{ padding: '12px 16px', color: 'rgba(255,255,255,0.8)' }}>
+                      <td style={{ padding: '8px 10px', color: 'rgba(255,255,255,0.8)' }}>
                         {b.date} • {b.slot}
                       </td>
-                      <td style={{ padding: '12px 16px' }}>
+                      <td style={{ padding: '8px 10px' }}>
                         <div>{b.customerName || 'Walk-In'}</div>
-                        <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)' }}>{b.customerEmail || b.customerPhone || '—'}</div>
+                        <div style={{ fontSize: '0.64rem', color: 'rgba(255,255,255,0.4)' }}>{b.customerEmail || b.customerPhone || '—'}</div>
                       </td>
-                      <td style={{ padding: '12px 16px', fontWeight: 700, color: '#fbbf24' }}>
+                      <td style={{ padding: '8px 10px', fontWeight: 700, color: '#fbbf24' }}>
                         ₹{Math.round(b.amount / 100)}
                       </td>
-                      <td style={{ padding: '12px 16px', fontSize: '0.72rem', color: '#38bdf8' }}>
+                      <td style={{ padding: '8px 10px', fontSize: '0.66rem', color: '#38bdf8' }}>
                         {b.paymentMethod}
                       </td>
-                      <td style={{ padding: '12px 16px' }}>
+                      <td style={{ padding: '8px 10px' }}>
                         <span
                           style={{
-                            padding: '3px 8px',
-                            borderRadius: 6,
-                            fontSize: '0.68rem',
+                            padding: '2px 7px',
+                            borderRadius: 5,
+                            fontSize: '0.62rem',
                             fontWeight: 700,
                             background: b.status === 'CONFIRMED' ? 'rgba(34,197,94,0.15)' : 'rgba(234,179,8,0.15)',
                             color: b.status === 'CONFIRMED' ? '#4ade80' : '#fbbf24',
@@ -1530,7 +1536,7 @@ export default function SuperAdminDashboard() {
                   ))}
                   {bookingsList.length === 0 && (
                     <tr>
-                      <td colSpan={7} style={{ padding: '28px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
+                      <td colSpan={7} style={{ padding: '20px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
                         No bookings found on the platform yet.
                       </td>
                     </tr>
@@ -1553,25 +1559,25 @@ export default function SuperAdminDashboard() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: 20,
+              padding: 14,
             }}
           >
             <div
               style={{
-                width: 'min(640px, 100%)',
+                width: 'min(580px, 100%)',
                 background: '#0d0d14',
                 border: '1px solid rgba(56,189,248,0.3)',
-                borderRadius: 18,
-                padding: '24px',
+                borderRadius: 14,
+                padding: '16px 18px',
                 boxShadow: '0 20px 60px rgba(0,0,0,0.9), 0 0 40px rgba(56,189,248,0.15)',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <div>
-                  <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff', margin: 0 }}>
+                  <h3 style={{ fontSize: '0.98rem', fontWeight: 700, color: '#fff', margin: 0 }}>
                     Manage Slot Availability
                   </h3>
-                  <div style={{ fontSize: '0.78rem', color: '#38bdf8', marginTop: 2 }}>
+                  <div style={{ fontSize: '0.7rem', color: '#38bdf8', marginTop: 2 }}>
                     {slotStation.name} • ₹{slotStation.hourlyRate}/hr
                   </div>
                 </div>
@@ -1581,9 +1587,10 @@ export default function SuperAdminDashboard() {
                     background: 'rgba(255,255,255,0.06)',
                     border: 'none',
                     color: '#fff',
-                    borderRadius: 8,
-                    padding: '6px 10px',
+                    borderRadius: 6,
+                    padding: '4px 8px',
                     cursor: 'pointer',
+                    fontSize: '0.8rem',
                   }}
                 >
                   ✕
@@ -1591,9 +1598,9 @@ export default function SuperAdminDashboard() {
               </div>
 
               {/* Date & Reason controls */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 18 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                  <label style={{ display: 'block', fontSize: '0.64rem', color: 'rgba(255,255,255,0.5)', marginBottom: 3 }}>
                     SELECT DATE
                   </label>
                   <input
@@ -1602,17 +1609,17 @@ export default function SuperAdminDashboard() {
                     onChange={(e) => handleDateChange(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '8px 10px',
-                      borderRadius: 8,
+                      padding: '6px 8px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.82rem',
+                      fontSize: '0.74rem',
                     }}
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                  <label style={{ display: 'block', fontSize: '0.64rem', color: 'rgba(255,255,255,0.5)', marginBottom: 3 }}>
                     BLOCK REASON (WHEN BLOCKING)
                   </label>
                   <input
@@ -1622,31 +1629,31 @@ export default function SuperAdminDashboard() {
                     placeholder="e.g. Maintenance, VIP Event"
                     style={{
                       width: '100%',
-                      padding: '8px 10px',
-                      borderRadius: 8,
+                      padding: '6px 8px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.82rem',
+                      fontSize: '0.74rem',
                     }}
                   />
                 </div>
               </div>
 
               {/* Slots Grid */}
-              <div style={{ maxHeight: 360, overflowY: 'auto', paddingRight: 4 }}>
+              <div style={{ maxHeight: 320, overflowY: 'auto', paddingRight: 4 }}>
                 {slotsLoading ? (
-                  <div style={{ textAlign: 'center', padding: '40px 0' }}>
-                    <Loader2 size={32} color="#38bdf8" className="adm-spin" />
+                  <div style={{ textAlign: 'center', padding: '30px 0' }}>
+                    <Loader2 size={24} color="#38bdf8" className="adm-spin" />
                   </div>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 10 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(115px, 1fr))', gap: 8 }}>
                     {stationSlots.map((s) => (
                       <div
                         key={s.slot}
                         style={{
-                          padding: '12px 10px',
-                          borderRadius: 10,
+                          padding: '9px 8px',
+                          borderRadius: 8,
                           textAlign: 'center',
                           border: `1px solid ${
                             s.status === 'blocked'
@@ -1663,12 +1670,12 @@ export default function SuperAdminDashboard() {
                               : 'rgba(34,197,94,0.08)',
                         }}
                       >
-                        <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff' }}>{s.slot}</div>
+                        <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#fff' }}>{s.slot}</div>
                         <div
                           style={{
-                            fontSize: '0.65rem',
+                            fontSize: '0.6rem',
                             fontWeight: 700,
-                            marginTop: 4,
+                            marginTop: 3,
                             color:
                               s.status === 'blocked'
                                 ? '#fbbf24'
@@ -1684,23 +1691,23 @@ export default function SuperAdminDashboard() {
                           <button
                             onClick={() => handleBlockSlot(s.slot)}
                             style={{
-                              marginTop: 8,
+                              marginTop: 6,
                               width: '100%',
-                              padding: '5px',
-                              borderRadius: 6,
+                              padding: '4px',
+                              borderRadius: 5,
                               border: '1px solid rgba(234,179,8,0.4)',
                               background: 'rgba(234,179,8,0.15)',
                               color: '#fbbf24',
-                              fontSize: '0.68rem',
+                              fontSize: '0.64rem',
                               fontWeight: 700,
                               cursor: 'pointer',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              gap: 4,
+                              gap: 3,
                             }}
                           >
-                            <Lock size={11} /> Block
+                            <Lock size={10} /> Block
                           </button>
                         )}
 
@@ -1708,28 +1715,28 @@ export default function SuperAdminDashboard() {
                           <button
                             onClick={() => handleUnblockSlot(s.slot)}
                             style={{
-                              marginTop: 8,
+                              marginTop: 6,
                               width: '100%',
-                              padding: '5px',
-                              borderRadius: 6,
+                              padding: '4px',
+                              borderRadius: 5,
                               border: '1px solid rgba(34,197,94,0.4)',
                               background: 'rgba(34,197,94,0.15)',
                               color: '#4ade80',
-                              fontSize: '0.68rem',
+                              fontSize: '0.64rem',
                               fontWeight: 700,
                               cursor: 'pointer',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              gap: 4,
+                              gap: 3,
                             }}
                           >
-                            <Unlock size={11} /> Open
+                            <Unlock size={10} /> Open
                           </button>
                         )}
 
                         {s.status === 'booked' && (
-                          <div style={{ marginTop: 8, fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)' }}>
+                          <div style={{ marginTop: 6, fontSize: '0.62rem', color: 'rgba(255,255,255,0.5)' }}>
                             {s.customerName || 'Customer'}
                           </div>
                         )}
@@ -1757,26 +1764,26 @@ export default function SuperAdminDashboard() {
               alignItems: 'center',
               justifyContent: 'center',
               zIndex: 9999,
-              padding: 16,
+              padding: 14,
             }}
           >
             <div
               style={{
                 background: '#120f24',
                 border: '1px solid rgba(255,255,255,0.15)',
-                borderRadius: 16,
-                padding: 24,
+                borderRadius: 14,
+                padding: '16px 18px',
                 width: '100%',
-                maxWidth: 480,
+                maxWidth: 440,
                 boxShadow: '0 20px 40px rgba(0,0,0,0.6)',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>
+                  <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 700, color: '#fff' }}>
                     ✏️ Edit Venue: {editingTenant.name}
                   </h3>
-                  <div style={{ fontSize: '0.75rem', color: '#a78bfa', marginTop: 2 }}>
+                  <div style={{ fontSize: '0.68rem', color: '#a78bfa', marginTop: 2 }}>
                     Slug: <strong>{editingTenant.slug}</strong>
                   </div>
                 </div>
@@ -1787,9 +1794,9 @@ export default function SuperAdminDashboard() {
                     border: '1px solid rgba(255,255,255,0.1)',
                     color: 'rgba(255,255,255,0.7)',
                     borderRadius: 6,
-                    padding: '4px 8px',
+                    padding: '3px 7px',
                     cursor: 'pointer',
-                    fontSize: '0.85rem',
+                    fontSize: '0.78rem',
                   }}
                 >
                   ✕
@@ -1797,8 +1804,8 @@ export default function SuperAdminDashboard() {
               </div>
 
               <form onSubmit={handleSaveEditTenant}>
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
                     VENUE DISPLAY NAME *
                   </label>
                   <input
@@ -1808,20 +1815,20 @@ export default function SuperAdminDashboard() {
                     onChange={(e) => setEditTenantName(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
                   />
                 </div>
 
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
                     CUSTOM DOMAIN / WEBSITE URL (OPTIONAL)
                   </label>
                   <input
@@ -1831,20 +1838,20 @@ export default function SuperAdminDashboard() {
                     onChange={(e) => setEditTenantDomain(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
                   />
                 </div>
 
-                <div style={{ marginBottom: 20 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
                     OWNER GOOGLE EMAIL (AUTO-REGISTERED AS VENUE ADMIN)
                   </label>
                   <input
@@ -1854,33 +1861,33 @@ export default function SuperAdminDashboard() {
                     onChange={(e) => setEditTenantOwner(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(124,58,237,0.3)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
                   />
-                  <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)', marginTop: 4 }}>
+                  <div style={{ fontSize: '0.64rem', color: 'rgba(255,255,255,0.4)', marginTop: 3 }}>
                     💡 Updating the owner automatically grants Venue Admin privileges for this venue.
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     type="button"
                     onClick={() => setEditingTenant(null)}
                     style={{
                       flex: 1,
-                      padding: '10px',
-                      borderRadius: 8,
+                      padding: '7px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.12)',
                       color: 'rgba(255,255,255,0.7)',
-                      fontSize: '0.85rem',
+                      fontSize: '0.76rem',
                       fontWeight: 600,
                       cursor: 'pointer',
                     }}
@@ -1892,21 +1899,21 @@ export default function SuperAdminDashboard() {
                     disabled={savingTenantEdit}
                     style={{
                       flex: 2,
-                      padding: '10px',
-                      borderRadius: 8,
+                      padding: '7px',
+                      borderRadius: 6,
                       border: 'none',
                       background: 'linear-gradient(135deg, #7c3aed 0%, #0284c7 100%)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.76rem',
                       fontWeight: 700,
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 6,
+                      gap: 5,
                     }}
                   >
-                    {savingTenantEdit ? <Loader2 size={16} className="adm-spin" /> : <Save size={16} />}
+                    {savingTenantEdit ? <Loader2 size={13} className="adm-spin" /> : <Save size={13} />}
                     Save Changes
                   </button>
                 </div>

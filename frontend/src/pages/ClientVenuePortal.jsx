@@ -548,12 +548,12 @@ export default function ClientVenuePortal() {
       <NeonBg />
       <Navbar />
 
-      <main className="adm-main" style={{ position: 'relative', zIndex: 1, maxWidth: 1280, margin: '0 auto', padding: '100px 20px 60px' }}>
+      <main className="adm-main" style={{ position: 'relative', zIndex: 1, maxWidth: 1280, margin: '0 auto', padding: 'clamp(70px, 8vw, 95px) clamp(10px, 2.5vw, 20px) 45px' }}>
         {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28, flexWrap: 'wrap', gap: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, flexWrap: 'wrap', gap: 12 }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <h1 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#fff', margin: 0, letterSpacing: '0.02em' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h1 style={{ fontSize: 'clamp(1.1rem, 3.5vw, 1.35rem)', fontWeight: 800, color: '#fff', margin: 0, letterSpacing: '0.02em' }}>
                 {clientConfig.brandName.toUpperCase()}
               </h1>
               <span
@@ -561,9 +561,9 @@ export default function ClientVenuePortal() {
                   background: 'rgba(56,189,248,0.2)',
                   border: '1px solid #38bdf8',
                   color: '#38bdf8',
-                  padding: '3px 10px',
+                  padding: '2px 7px',
                   borderRadius: 99,
-                  fontSize: '0.7rem',
+                  fontSize: '0.62rem',
                   fontWeight: 800,
                   letterSpacing: '0.08em',
                 }}
@@ -571,47 +571,47 @@ export default function ClientVenuePortal() {
                 VENUE ADMIN
               </span>
             </div>
-            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.82rem', marginTop: 4 }}>
+            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.72rem', marginTop: 3 }}>
               Owner: <strong>{currentUser.email}</strong> • Venue ID: <strong>{currentVenueSlug}</strong>
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={loadVenueData}
               disabled={loadingData}
               style={{
-                padding: '8px 14px',
-                borderRadius: 8,
+                padding: '6px 11px',
+                borderRadius: 6,
                 background: 'rgba(255,255,255,0.06)',
                 border: '1px solid rgba(255,255,255,0.12)',
                 color: '#fff',
-                fontSize: '0.8rem',
+                fontSize: '0.72rem',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 6,
+                gap: 5,
               }}
             >
-              <RefreshCw size={14} className={loadingData ? 'adm-spin' : ''} />
+              <RefreshCw size={12} className={loadingData ? 'adm-spin' : ''} />
               Refresh
             </button>
             <button
               onClick={handleLogout}
               style={{
-                padding: '8px 14px',
-                borderRadius: 8,
+                padding: '6px 11px',
+                borderRadius: 6,
                 background: 'rgba(239,68,68,0.15)',
                 border: '1px solid rgba(239,68,68,0.3)',
                 color: '#f87171',
-                fontSize: '0.8rem',
+                fontSize: '0.72rem',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 6,
+                gap: 5,
               }}
             >
-              <LogOut size={14} />
+              <LogOut size={12} />
               Sign Out
             </button>
           </div>
@@ -621,19 +621,19 @@ export default function ClientVenuePortal() {
         {actionSuccess && (
           <div
             style={{
-              padding: '12px 16px',
-              borderRadius: 10,
+              padding: '8px 12px',
+              borderRadius: 8,
               background: 'rgba(34,197,94,0.12)',
               border: '1px solid rgba(34,197,94,0.35)',
               color: '#4ade80',
-              fontSize: '0.82rem',
-              marginBottom: 20,
+              fontSize: '0.74rem',
+              marginBottom: 14,
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
             }}
           >
-            <CheckCircle2 size={16} />
+            <CheckCircle2 size={14} />
             <span>{actionSuccess}</span>
           </div>
         )}
@@ -641,143 +641,149 @@ export default function ClientVenuePortal() {
         {actionError && (
           <div
             style={{
-              padding: '12px 16px',
-              borderRadius: 10,
+              padding: '8px 12px',
+              borderRadius: 8,
               background: 'rgba(239,68,68,0.12)',
               border: '1px solid rgba(239,68,68,0.35)',
               color: '#f87171',
-              fontSize: '0.82rem',
-              marginBottom: 20,
+              fontSize: '0.74rem',
+              marginBottom: 14,
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
             }}
           >
-            <AlertTriangle size={16} />
+            <AlertTriangle size={14} />
             <span>{actionError}</span>
           </div>
         )}
 
         {/* Tabs */}
-        <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 12, marginBottom: 24, overflowX: 'auto' }}>
+        <div className="adm-tabs-row" style={{ display: 'flex', gap: 6, borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 8, marginBottom: 18, overflowX: 'auto', whiteSpace: 'nowrap' }}>
           <button
             onClick={() => setActiveTab('stations')}
             style={{
-              padding: '8px 16px',
-              borderRadius: 8,
+              padding: '6px 12px',
+              borderRadius: 6,
               border: 'none',
               background: activeTab === 'stations' ? 'rgba(56,189,248,0.2)' : 'transparent',
               color: activeTab === 'stations' ? '#38bdf8' : 'rgba(255,255,255,0.6)',
               fontWeight: 700,
-              fontSize: '0.85rem',
+              fontSize: '0.74rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
+              flexShrink: 0,
             }}
           >
-            <Gamepad2 size={16} />
-            <span>Station Information & Setup ({stations.length})</span>
+            <Gamepad2 size={14} />
+            <span>Station Setup ({stations.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('slots')}
             style={{
-              padding: '8px 16px',
-              borderRadius: 8,
+              padding: '6px 12px',
+              borderRadius: 6,
               border: 'none',
               background: activeTab === 'slots' ? 'rgba(234,179,8,0.2)' : 'transparent',
               color: activeTab === 'slots' ? '#fbbf24' : 'rgba(255,255,255,0.6)',
               fontWeight: 700,
-              fontSize: '0.85rem',
+              fontSize: '0.74rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
+              flexShrink: 0,
             }}
           >
-            <Clock size={16} />
-            <span>Manage Slot Availability</span>
+            <Clock size={14} />
+            <span>Manage Slots</span>
           </button>
 
           <button
             onClick={() => setActiveTab('frontdesk')}
             style={{
-              padding: '8px 16px',
-              borderRadius: 8,
+              padding: '6px 12px',
+              borderRadius: 6,
               border: 'none',
               background: activeTab === 'frontdesk' ? 'rgba(124,58,237,0.2)' : 'transparent',
               color: activeTab === 'frontdesk' ? '#c084fc' : 'rgba(255,255,255,0.6)',
               fontWeight: 700,
-              fontSize: '0.85rem',
+              fontSize: '0.74rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
+              flexShrink: 0,
             }}
           >
-            <UserCheck size={16} />
-            <span>Front Desk & Check-In ({bookings.length})</span>
+            <UserCheck size={14} />
+            <span>Front Desk ({bookings.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('points')}
             style={{
-              padding: '8px 16px',
-              borderRadius: 8,
+              padding: '6px 12px',
+              borderRadius: 6,
               border: 'none',
               background: activeTab === 'points' ? 'rgba(236,72,153,0.2)' : 'transparent',
               color: activeTab === 'points' ? '#f472b6' : 'rgba(255,255,255,0.6)',
               fontWeight: 700,
-              fontSize: '0.85rem',
+              fontSize: '0.74rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
+              flexShrink: 0,
             }}
           >
-            <Coins size={16} />
-            <span>Issue Points / Cash Counter</span>
+            <Coins size={14} />
+            <span>Issue Points / Cash</span>
           </button>
 
           <button
             onClick={() => setActiveTab('reports')}
             style={{
-              padding: '8px 16px',
-              borderRadius: 8,
+              padding: '6px 12px',
+              borderRadius: 6,
               border: 'none',
               background: activeTab === 'reports' ? 'rgba(34,197,94,0.2)' : 'transparent',
               color: activeTab === 'reports' ? '#4ade80' : 'rgba(255,255,255,0.6)',
               fontWeight: 700,
-              fontSize: '0.85rem',
+              fontSize: '0.74rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
+              flexShrink: 0,
             }}
           >
-            <Download size={16} />
+            <Download size={14} />
             <span>Reports & CSV</span>
           </button>
 
           <button
             onClick={() => setActiveTab('customization')}
             style={{
-              padding: '8px 16px',
-              borderRadius: 8,
+              padding: '6px 12px',
+              borderRadius: 6,
               border: 'none',
               background: activeTab === 'customization' ? 'rgba(168,85,247,0.2)' : 'transparent',
               color: activeTab === 'customization' ? '#c084fc' : 'rgba(255,255,255,0.6)',
               fontWeight: 700,
-              fontSize: '0.85rem',
+              fontSize: '0.74rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
+              flexShrink: 0,
             }}
           >
-            <Sparkles size={16} />
-            <span>Layout Customization & 3D Maps</span>
+            <Sparkles size={14} />
+            <span>3D Customization</span>
           </button>
         </div>
 
@@ -786,17 +792,18 @@ export default function ClientVenuePortal() {
           <div>
             {/* Station Input Form */}
             <div
+              className="adm-card-wrap"
               style={{
-                padding: '22px 24px',
-                borderRadius: 14,
+                padding: '14px 16px',
+                borderRadius: 10,
                 background: 'rgba(255,255,255,0.03)',
                 border: '1px solid rgba(255,255,255,0.08)',
-                marginBottom: 28,
+                marginBottom: 18,
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {editingStationId ? <Edit3 size={18} color="#38bdf8" /> : <Plus size={18} color="#38bdf8" />}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h2 style={{ fontSize: '0.88rem', fontWeight: 700, color: '#fff', margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {editingStationId ? <Edit3 size={15} color="#38bdf8" /> : <Plus size={15} color="#38bdf8" />}
                   {editingStationId ? 'Edit Station Information' : 'Add New Gaming Station'}
                 </h2>
                 {editingStationId && (
@@ -811,12 +818,12 @@ export default function ClientVenuePortal() {
                       setFormActive(true);
                     }}
                     style={{
-                      padding: '4px 10px',
-                      borderRadius: 6,
+                      padding: '3px 8px',
+                      borderRadius: 5,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.1)',
                       color: '#fff',
-                      fontSize: '0.75rem',
+                      fontSize: '0.68rem',
                       cursor: 'pointer',
                     }}
                   >
@@ -825,9 +832,9 @@ export default function ClientVenuePortal() {
                 )}
               </div>
 
-              <form onSubmit={handleSaveStation} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14, alignItems: 'end' }}>
+              <form onSubmit={handleSaveStation} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, alignItems: 'end' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     STATION NAME *
                   </label>
                   <input
@@ -838,12 +845,12 @@ export default function ClientVenuePortal() {
                     onChange={(e) => setFormName(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -851,7 +858,7 @@ export default function ClientVenuePortal() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     STATION TYPE *
                   </label>
                   <select
@@ -859,12 +866,12 @@ export default function ClientVenuePortal() {
                     onChange={(e) => setFormType(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: '#151324',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -879,7 +886,7 @@ export default function ClientVenuePortal() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     HOURLY RATE (₹) *
                   </label>
                   <input
@@ -890,12 +897,12 @@ export default function ClientVenuePortal() {
                     onChange={(e) => setFormRate(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -903,7 +910,7 @@ export default function ClientVenuePortal() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     HARDWARE SPECS (TV, GEAR, GRAPHICS)
                   </label>
                   <input
@@ -913,12 +920,12 @@ export default function ClientVenuePortal() {
                     onChange={(e) => setFormSpecs(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -926,7 +933,7 @@ export default function ClientVenuePortal() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     AVAILABLE / INSTALLED GAMES (COMMA SEPARATED)
                   </label>
                   <input
@@ -936,12 +943,12 @@ export default function ClientVenuePortal() {
                     onChange={(e) => setFormGamesText(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -954,35 +961,35 @@ export default function ClientVenuePortal() {
                     disabled={savingStation}
                     style={{
                       width: '100%',
-                      padding: '10px 16px',
-                      borderRadius: 8,
+                      padding: '7px 14px',
+                      borderRadius: 6,
                       border: 'none',
                       background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
                       color: '#fff',
                       fontWeight: 700,
-                      fontSize: '0.85rem',
+                      fontSize: '0.76rem',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 6,
+                      gap: 5,
                     }}
                   >
-                    {savingStation ? <Loader2 size={16} className="adm-spin" /> : <Save size={16} />}
-                    {editingStationId ? 'Save Station Changes' : 'Add Station'}
+                    {savingStation ? <Loader2 size={13} className="adm-spin" /> : <Save size={13} />}
+                    {editingStationId ? 'Save Changes' : 'Add Station'}
                   </button>
                 </div>
               </form>
             </div>
 
             {/* Stations Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
               {stations.map((st) => (
                 <div
                   key={st.id}
                   style={{
-                    padding: '20px',
-                    borderRadius: 14,
+                    padding: '14px 16px',
+                    borderRadius: 12,
                     background: 'rgba(255,255,255,0.03)',
                     border: st.status === 'occupied' ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(255,255,255,0.08)',
                     display: 'flex',
@@ -993,19 +1000,19 @@ export default function ClientVenuePortal() {
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div>
-                        <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#fff', margin: 0 }}>
+                        <h3 style={{ fontSize: '0.92rem', fontWeight: 700, color: '#fff', margin: 0 }}>
                           {st.name}
                         </h3>
-                        <div style={{ fontSize: '0.75rem', color: '#38bdf8', marginTop: 2 }}>
+                        <div style={{ fontSize: '0.66rem', color: '#38bdf8', marginTop: 2 }}>
                           {st.type.toUpperCase()} • ₹{st.hourlyRate}/hr
                         </div>
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
                         <span
                           style={{
-                            padding: '3px 8px',
-                            borderRadius: 6,
-                            fontSize: '0.68rem',
+                            padding: '2px 7px',
+                            borderRadius: 5,
+                            fontSize: '0.6rem',
                             fontWeight: 700,
                             letterSpacing: '0.5px',
                             background: st.status === 'occupied' ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.18)',
@@ -1013,14 +1020,14 @@ export default function ClientVenuePortal() {
                             border: `1px solid ${st.status === 'occupied' ? 'rgba(239,68,68,0.4)' : 'rgba(34,197,94,0.3)'}`,
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: 5,
+                            gap: 4,
                           }}
                         >
-                          <span style={{ width: 6, height: 6, borderRadius: '50%', background: st.status === 'occupied' ? '#ef4444' : '#22c55e' }} />
+                          <span style={{ width: 5, height: 5, borderRadius: '50%', background: st.status === 'occupied' ? '#ef4444' : '#22c55e' }} />
                           {st.status === 'occupied' ? 'OCCUPIED' : 'AVAILABLE'}
                         </span>
                         {!st.isActive && (
-                          <span style={{ fontSize: '0.62rem', color: '#94a3b8' }}>(Disabled)</span>
+                          <span style={{ fontSize: '0.6rem', color: '#94a3b8' }}>(Disabled)</span>
                         )}
                       </div>
                     </div>
@@ -1029,17 +1036,17 @@ export default function ClientVenuePortal() {
                     {st.status === 'occupied' ? (
                       <div
                         style={{
-                          marginTop: 12,
-                          padding: '10px 12px',
-                          borderRadius: 8,
+                          marginTop: 10,
+                          padding: '8px 10px',
+                          borderRadius: 6,
                           background: 'rgba(239, 68, 68, 0.08)',
                           border: '1px solid rgba(239, 68, 68, 0.25)',
                         }}
                       >
-                        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fca5a5' }}>
+                        <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#fca5a5' }}>
                           🎮 Now Playing: <span style={{ color: '#fff' }}>{st.currentGame || 'Custom Session'}</span>
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', marginTop: 4, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
+                        <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.7)', marginTop: 3, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 3 }}>
                           <span>👤 {st.currentCustomer || 'Walk-in Guest'} {st.customerPhone ? `(${st.customerPhone})` : ''}</span>
                           <span>⏱️ {st.sessionStartTime || 'Active'} {st.sessionDuration ? `(${st.sessionDuration})` : ''}</span>
                         </div>
@@ -1047,65 +1054,65 @@ export default function ClientVenuePortal() {
                         <button
                           onClick={() => handleEndSession(st)}
                           style={{
-                            marginTop: 10,
+                            marginTop: 8,
                             width: '100%',
-                            padding: '7px 10px',
-                            borderRadius: 6,
+                            padding: '5px 8px',
+                            borderRadius: 5,
                             border: '1px solid rgba(239, 68, 68, 0.4)',
                             background: 'rgba(239, 68, 68, 0.2)',
                             color: '#fca5a5',
-                            fontSize: '0.76rem',
+                            fontSize: '0.7rem',
                             fontWeight: 700,
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: 6,
+                            gap: 4,
                           }}
                         >
-                          <CheckCircle2 size={13} /> End Session & Free Station
+                          <CheckCircle2 size={12} /> End Session & Free Station
                         </button>
                       </div>
                     ) : (
                       <button
                         onClick={() => openBusyModal(st)}
                         style={{
-                          marginTop: 12,
+                          marginTop: 10,
                           width: '100%',
-                          padding: '7px 10px',
-                          borderRadius: 6,
+                          padding: '5px 8px',
+                          borderRadius: 5,
                           border: '1px solid rgba(34, 197, 94, 0.35)',
                           background: 'rgba(34, 197, 94, 0.12)',
                           color: '#4ade80',
-                          fontSize: '0.76rem',
+                          fontSize: '0.7rem',
                           fontWeight: 700,
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: 6,
+                          gap: 4,
                         }}
                       >
-                        <Gamepad2 size={13} /> Make Busy with Player Details
+                        <Gamepad2 size={12} /> Make Busy with Player Details
                       </button>
                     )}
 
                     {st.specs && (
-                      <div style={{ marginTop: 12, fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', lineHeight: 1.4 }}>
+                      <div style={{ marginTop: 8, fontSize: '0.66rem', color: 'rgba(255,255,255,0.7)', lineHeight: 1.4 }}>
                         ⚡ {st.specs}
                       </div>
                     )}
 
                     {st.availableGames && st.availableGames.length > 0 && (
-                      <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                      <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 3 }}>
                         {st.availableGames.map((g, idx) => (
                           <span
                             key={idx}
                             style={{
                               background: 'rgba(255,255,255,0.06)',
-                              padding: '2px 6px',
+                              padding: '2px 5px',
                               borderRadius: 4,
-                              fontSize: '0.65rem',
+                              fontSize: '0.62rem',
                               color: '#c4b5fd',
                             }}
                           >
@@ -1116,26 +1123,26 @@ export default function ClientVenuePortal() {
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', gap: 8, marginTop: 18, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 14 }}>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 12, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 10 }}>
                     <button
                       onClick={() => startEditStation(st)}
                       style={{
                         flex: 1,
-                        padding: '7px',
-                        borderRadius: 6,
+                        padding: '5px 8px',
+                        borderRadius: 5,
                         border: '1px solid rgba(56,189,248,0.3)',
                         background: 'rgba(56,189,248,0.1)',
                         color: '#38bdf8',
-                        fontSize: '0.75rem',
+                        fontSize: '0.7rem',
                         fontWeight: 600,
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 4,
+                        gap: 3,
                       }}
                     >
-                      <Edit3 size={13} /> Edit
+                      <Edit3 size={12} /> Edit
                     </button>
                     <button
                       onClick={() => {
@@ -1144,35 +1151,35 @@ export default function ClientVenuePortal() {
                       }}
                       style={{
                         flex: 1,
-                        padding: '7px',
-                        borderRadius: 6,
+                        padding: '5px 8px',
+                        borderRadius: 5,
                         border: '1px solid rgba(234,179,8,0.3)',
                         background: 'rgba(234,179,8,0.1)',
                         color: '#fbbf24',
-                        fontSize: '0.75rem',
+                        fontSize: '0.7rem',
                         fontWeight: 600,
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: 4,
+                        gap: 3,
                       }}
                     >
-                      <Clock size={13} /> Slots
+                      <Clock size={12} /> Slots
                     </button>
                     <button
                       onClick={() => handleDeleteStation(st.id, st.name)}
                       style={{
-                        padding: '7px 10px',
-                        borderRadius: 6,
+                        padding: '5px 8px',
+                        borderRadius: 5,
                         border: '1px solid rgba(239,68,68,0.3)',
                         background: 'rgba(239,68,68,0.1)',
                         color: '#f87171',
-                        fontSize: '0.75rem',
+                        fontSize: '0.7rem',
                         cursor: 'pointer',
                       }}
                     >
-                      <Trash2 size={13} />
+                      <Trash2 size={12} />
                     </button>
                   </div>
                 </div>
@@ -1184,10 +1191,10 @@ export default function ClientVenuePortal() {
         {/* ══════════ TAB 2: SLOT AVAILABILITY MANAGEMENT ══════════ */}
         {activeTab === 'slots' && (
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 14 }}>
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                  <label style={{ display: 'block', fontSize: '0.64rem', color: 'rgba(255,255,255,0.5)', marginBottom: 3 }}>
                     SELECT STATION
                   </label>
                   <select
@@ -1197,12 +1204,12 @@ export default function ClientVenuePortal() {
                       if (found) setSelectedStation(found);
                     }}
                     style={{
-                      padding: '8px 12px',
-                      borderRadius: 8,
+                      padding: '6px 10px',
+                      borderRadius: 6,
                       background: '#151324',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.74rem',
                     }}
                   >
                     {stations.map((s) => (
@@ -1214,7 +1221,7 @@ export default function ClientVenuePortal() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                  <label style={{ display: 'block', fontSize: '0.64rem', color: 'rgba(255,255,255,0.5)', marginBottom: 3 }}>
                     SELECT DATE
                   </label>
                   <input
@@ -1222,18 +1229,18 @@ export default function ClientVenuePortal() {
                     value={slotDate}
                     onChange={(e) => setSlotDate(e.target.value)}
                     style={{
-                      padding: '8px 12px',
-                      borderRadius: 8,
+                      padding: '6px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.74rem',
                     }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                  <label style={{ display: 'block', fontSize: '0.64rem', color: 'rgba(255,255,255,0.5)', marginBottom: 3 }}>
                     BLOCK REASON (FOR MAINTENANCE/EVENT)
                   </label>
                   <input
@@ -1242,12 +1249,12 @@ export default function ClientVenuePortal() {
                     onChange={(e) => setBlockReason(e.target.value)}
                     placeholder="e.g. Routine Maintenance"
                     style={{
-                      padding: '8px 12px',
-                      borderRadius: 8,
+                      padding: '6px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.74rem',
                     }}
                   />
                 </div>
@@ -1256,17 +1263,17 @@ export default function ClientVenuePortal() {
 
             {/* Slots Grid */}
             {slotsLoading ? (
-              <div style={{ textAlign: 'center', padding: '60px 0' }}>
-                <Loader2 size={36} color="#38bdf8" className="adm-spin" />
+              <div style={{ textAlign: 'center', padding: '40px 0' }}>
+                <Loader2 size={28} color="#38bdf8" className="adm-spin" />
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10 }}>
                 {stationSlots.map((s) => (
                   <div
                     key={s.slot}
                     style={{
-                      padding: '16px 14px',
-                      borderRadius: 12,
+                      padding: '10px 8px',
+                      borderRadius: 8,
                       textAlign: 'center',
                       border: `1px solid ${
                         s.status === 'blocked'
@@ -1283,12 +1290,12 @@ export default function ClientVenuePortal() {
                           : 'rgba(34,197,94,0.08)',
                     }}
                   >
-                    <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#fff' }}>{s.slot}</div>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#fff' }}>{s.slot}</div>
                     <div
                       style={{
-                        fontSize: '0.68rem',
+                        fontSize: '0.62rem',
                         fontWeight: 700,
-                        marginTop: 4,
+                        marginTop: 3,
                         color:
                           s.status === 'blocked'
                             ? '#fbbf24'
@@ -1304,23 +1311,23 @@ export default function ClientVenuePortal() {
                       <button
                         onClick={() => handleBlockSlot(s.slot)}
                         style={{
-                          marginTop: 10,
+                          marginTop: 6,
                           width: '100%',
-                          padding: '6px',
-                          borderRadius: 6,
+                          padding: '4px',
+                          borderRadius: 5,
                           border: '1px solid rgba(234,179,8,0.4)',
                           background: 'rgba(234,179,8,0.15)',
                           color: '#fbbf24',
-                          fontSize: '0.72rem',
+                          fontSize: '0.66rem',
                           fontWeight: 700,
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: 4,
+                          gap: 3,
                         }}
                       >
-                        <Lock size={12} /> Block Slot
+                        <Lock size={10} /> Block Slot
                       </button>
                     )}
 
@@ -1328,28 +1335,28 @@ export default function ClientVenuePortal() {
                       <button
                         onClick={() => handleUnblockSlot(s.slot)}
                         style={{
-                          marginTop: 10,
+                          marginTop: 6,
                           width: '100%',
-                          padding: '6px',
-                          borderRadius: 6,
+                          padding: '4px',
+                          borderRadius: 5,
                           border: '1px solid rgba(34,197,94,0.4)',
                           background: 'rgba(34,197,94,0.15)',
                           color: '#4ade80',
-                          fontSize: '0.72rem',
+                          fontSize: '0.66rem',
                           fontWeight: 700,
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: 4,
+                          gap: 3,
                         }}
                       >
-                        <Unlock size={12} /> Open Slot
+                        <Unlock size={10} /> Open Slot
                       </button>
                     )}
 
                     {s.status === 'booked' && (
-                      <div style={{ marginTop: 8, fontSize: '0.7rem', color: 'rgba(255,255,255,0.6)' }}>
+                      <div style={{ marginTop: 6, fontSize: '0.64rem', color: 'rgba(255,255,255,0.6)' }}>
                         👤 {s.customerName || 'Customer'}
                       </div>
                     )}
@@ -1363,12 +1370,12 @@ export default function ClientVenuePortal() {
         {/* ══════════ TAB 3: FRONT DESK & CHECK-IN ══════════ */}
         {activeTab === 'frontdesk' && (
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.06)', padding: '6px 12px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.12)' }}>
-                <Search size={14} color="rgba(255,255,255,0.5)" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.06)', padding: '5px 10px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)' }}>
+                <Search size={12} color="rgba(255,255,255,0.5)" />
                 <input
                   type="text"
-                  placeholder="Search by customer, booking ID, slot..."
+                  placeholder="Search customer, ID, slot..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   style={{
@@ -1376,53 +1383,53 @@ export default function ClientVenuePortal() {
                     border: 'none',
                     color: '#fff',
                     outline: 'none',
-                    fontSize: '0.82rem',
-                    width: 260,
+                    fontSize: '0.74rem',
+                    width: 200,
                   }}
                 />
               </div>
             </div>
 
-            <div style={{ background: 'rgba(255,255,255,0.02)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
+            <div style={{ background: 'rgba(255,255,255,0.02)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.06)', overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.72rem' }}>
                 <thead>
                   <tr style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.5)', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                    <th style={{ padding: '12px 16px' }}>CODE</th>
-                    <th style={{ padding: '12px 16px' }}>STATION</th>
-                    <th style={{ padding: '12px 16px' }}>DATE & TIME</th>
-                    <th style={{ padding: '12px 16px' }}>CUSTOMER</th>
-                    <th style={{ padding: '12px 16px' }}>AMOUNT</th>
-                    <th style={{ padding: '12px 16px' }}>STATUS</th>
-                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>CHECK-IN</th>
+                    <th style={{ padding: '8px 10px' }}>CODE</th>
+                    <th style={{ padding: '8px 10px' }}>STATION</th>
+                    <th style={{ padding: '8px 10px' }}>DATE & TIME</th>
+                    <th style={{ padding: '8px 10px' }}>CUSTOMER</th>
+                    <th style={{ padding: '8px 10px' }}>AMOUNT</th>
+                    <th style={{ padding: '8px 10px' }}>STATUS</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>CHECK-IN</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredBookings.map((b) => (
                     <tr key={b.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                      <td style={{ padding: '12px 16px', fontWeight: 600, color: '#38bdf8' }}>
+                      <td style={{ padding: '8px 10px', fontWeight: 600, color: '#38bdf8' }}>
                         GHS-{b.id.slice(0, 6).toUpperCase()}
                       </td>
-                      <td style={{ padding: '12px 16px', color: '#fff' }}>
+                      <td style={{ padding: '8px 10px', color: '#fff' }}>
                         {b.station?.name || 'Station'}
                       </td>
-                      <td style={{ padding: '12px 16px', color: 'rgba(255,255,255,0.8)' }}>
+                      <td style={{ padding: '8px 10px', color: 'rgba(255,255,255,0.8)' }}>
                         {b.date} • {b.slot}
                       </td>
-                      <td style={{ padding: '12px 16px' }}>
+                      <td style={{ padding: '8px 10px' }}>
                         <div>{b.customerName || 'Walk-In Customer'}</div>
-                        <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)' }}>
+                        <div style={{ fontSize: '0.64rem', color: 'rgba(255,255,255,0.4)' }}>
                           {b.customerEmail || b.customerPhone || '—'}
                         </div>
                       </td>
-                      <td style={{ padding: '12px 16px', fontWeight: 700, color: '#fbbf24' }}>
+                      <td style={{ padding: '8px 10px', fontWeight: 700, color: '#fbbf24' }}>
                         ₹{Math.round(b.amount / 100)} ({b.paymentMethod})
                       </td>
-                      <td style={{ padding: '12px 16px' }}>
+                      <td style={{ padding: '8px 10px' }}>
                         <span
                           style={{
-                            padding: '3px 8px',
-                            borderRadius: 6,
-                            fontSize: '0.68rem',
+                            padding: '2px 7px',
+                            borderRadius: 5,
+                            fontSize: '0.62rem',
                             fontWeight: 700,
                             background:
                               b.status === 'COMPLETED'
@@ -1441,38 +1448,38 @@ export default function ClientVenuePortal() {
                           {b.status}
                         </span>
                       </td>
-                      <td style={{ padding: '12px 16px', textAlign: 'right' }}>
-                        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                      <td style={{ padding: '8px 10px', textAlign: 'right' }}>
+                        <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
                           <button
                             onClick={() => setViewPassId(b.id)}
                             title="View QR Entry Pass"
                             style={{
-                              padding: '5px 8px',
-                              borderRadius: 6,
+                              padding: '4px 7px',
+                              borderRadius: 5,
                               background: 'rgba(255,255,255,0.06)',
                               border: '1px solid rgba(255,255,255,0.1)',
                               color: '#fff',
-                              fontSize: '0.72rem',
+                              fontSize: '0.68rem',
                               cursor: 'pointer',
                               display: 'flex',
                               alignItems: 'center',
-                              gap: 4,
+                              gap: 3,
                             }}
                           >
-                            <QrCode size={13} /> Pass
+                            <QrCode size={11} /> Pass
                           </button>
 
                           {b.status === 'CONFIRMED' && (
                             <button
                               onClick={() => handleCheckIn(b.id)}
                               style={{
-                                padding: '5px 10px',
-                                borderRadius: 6,
+                                padding: '4px 8px',
+                                borderRadius: 5,
                                 border: 'none',
                                 background: '#22c55e',
                                 color: '#000',
                                 fontWeight: 700,
-                                fontSize: '0.72rem',
+                                fontSize: '0.68rem',
                                 cursor: 'pointer',
                               }}
                             >
@@ -1485,16 +1492,16 @@ export default function ClientVenuePortal() {
                               onClick={() => handleCancelBooking(b.id)}
                               title="Cancel & Refund"
                               style={{
-                                padding: '5px 8px',
-                                borderRadius: 6,
+                                padding: '4px 7px',
+                                borderRadius: 5,
                                 background: 'rgba(239,68,68,0.15)',
                                 border: '1px solid rgba(239,68,68,0.3)',
                                 color: '#f87171',
-                                fontSize: '0.72rem',
+                                fontSize: '0.68rem',
                                 cursor: 'pointer',
                               }}
                             >
-                              <XCircle size={13} />
+                              <XCircle size={11} />
                             </button>
                           )}
                         </div>
@@ -1503,7 +1510,7 @@ export default function ClientVenuePortal() {
                   ))}
                   {filteredBookings.length === 0 && (
                     <tr>
-                      <td colSpan={7} style={{ padding: '28px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
+                      <td colSpan={7} style={{ padding: '20px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
                         No bookings matching criteria.
                       </td>
                     </tr>
@@ -1516,26 +1523,27 @@ export default function ClientVenuePortal() {
 
         {/* ══════════ TAB 4: ISSUE POINTS (CASH COUNTER) ══════════ */}
         {activeTab === 'points' && (
-          <div style={{ maxWidth: 560 }}>
+          <div style={{ maxWidth: 480 }}>
             <div
+              className="adm-card-wrap"
               style={{
-                padding: '24px',
-                borderRadius: 14,
+                padding: '16px 18px',
+                borderRadius: 12,
                 background: 'rgba(255,255,255,0.03)',
                 border: '1px solid rgba(255,255,255,0.08)',
               }}
             >
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#fff', margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Coins size={20} color="#fbbf24" />
+              <h2 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#fff', margin: '0 0 6px', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Coins size={16} color="#fbbf24" />
                 Issue Points (Cash / UPI Counter Top-Up)
               </h2>
-              <p style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.6)', marginBottom: 20 }}>
+              <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 14 }}>
                 Credit points to a customer's wallet upon receiving cash or direct counter UPI payment. 1 Point = ₹1.
               </p>
 
-              <form onSubmit={handleCreditPoints} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <form onSubmit={handleCreditPoints} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     CUSTOMER EMAIL ADDRESS *
                   </label>
                   <input
@@ -1546,12 +1554,12 @@ export default function ClientVenuePortal() {
                     onChange={(e) => setCreditEmail(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -1559,7 +1567,7 @@ export default function ClientVenuePortal() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     POINTS AMOUNT (1 POINT = ₹1) *
                   </label>
                   <input
@@ -1570,12 +1578,12 @@ export default function ClientVenuePortal() {
                     onChange={(e) => setCreditPointsVal(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -1583,7 +1591,7 @@ export default function ClientVenuePortal() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                     CREDIT REASON
                   </label>
                   <input
@@ -1593,12 +1601,12 @@ export default function ClientVenuePortal() {
                     placeholder="e.g. Cash counter payment, tournament prize"
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
@@ -1609,22 +1617,22 @@ export default function ClientVenuePortal() {
                   type="submit"
                   disabled={creditingPoints}
                   style={{
-                    marginTop: 6,
-                    padding: '12px',
-                    borderRadius: 8,
+                    marginTop: 4,
+                    padding: '8px 14px',
+                    borderRadius: 6,
                     border: 'none',
                     background: 'linear-gradient(135deg, #eab308 0%, #ca8a04 100%)',
                     color: '#000',
                     fontWeight: 700,
-                    fontSize: '0.9rem',
+                    fontSize: '0.78rem',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 8,
+                    gap: 6,
                   }}
                 >
-                  {creditingPoints ? <Loader2 size={16} className="adm-spin" /> : <Coins size={16} />}
+                  {creditingPoints ? <Loader2 size={13} className="adm-spin" /> : <Coins size={13} />}
                   Credit {creditPointsVal} Points to Wallet
                 </button>
               </form>
@@ -1635,78 +1643,78 @@ export default function ClientVenuePortal() {
         {/* ══════════ TAB 5: REPORTS & EXPORT ══════════ */}
         {activeTab === 'reports' && (
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff', margin: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h2 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#fff', margin: 0 }}>
                 Venue Accounting & Audit Reports
               </h2>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
               <div
                 style={{
-                  padding: '20px',
-                  borderRadius: 14,
+                  padding: '14px 16px',
+                  borderRadius: 10,
                   background: 'rgba(255,255,255,0.03)',
                   border: '1px solid rgba(255,255,255,0.08)',
                 }}
               >
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#fff', margin: '0 0 8px' }}>
+                <h3 style={{ fontSize: '0.88rem', fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>
                   Bookings Report (CSV)
                 </h3>
-                <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', marginBottom: 16 }}>
+                <p style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.5)', marginBottom: 12 }}>
                   Export all reservations, station names, customer details, and payment methods.
                 </p>
                 <button
                   onClick={() => downloadReportCsv('bookings')}
                   style={{
-                    padding: '9px 14px',
-                    borderRadius: 8,
+                    padding: '6px 10px',
+                    borderRadius: 6,
                     background: 'rgba(56,189,248,0.15)',
                     border: '1px solid rgba(56,189,248,0.3)',
                     color: '#38bdf8',
                     fontWeight: 700,
-                    fontSize: '0.8rem',
+                    fontSize: '0.72rem',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 6,
+                    gap: 5,
                   }}
                 >
-                  <Download size={14} /> Download Bookings CSV
+                  <Download size={12} /> Download Bookings CSV
                 </button>
               </div>
 
               <div
                 style={{
-                  padding: '20px',
-                  borderRadius: 14,
+                  padding: '14px 16px',
+                  borderRadius: 10,
                   background: 'rgba(255,255,255,0.03)',
                   border: '1px solid rgba(255,255,255,0.08)',
                 }}
               >
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#fff', margin: '0 0 8px' }}>
+                <h3 style={{ fontSize: '0.88rem', fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>
                   Points Ledger (CSV)
                 </h3>
-                <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', marginBottom: 16 }}>
+                <p style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.5)', marginBottom: 12 }}>
                   Export all wallet credit & debit transactions for accounting audits.
                 </p>
                 <button
                   onClick={() => downloadReportCsv('points')}
                   style={{
-                    padding: '9px 14px',
-                    borderRadius: 8,
+                    padding: '6px 10px',
+                    borderRadius: 6,
                     background: 'rgba(234,179,8,0.15)',
                     border: '1px solid rgba(234,179,8,0.3)',
                     color: '#fbbf24',
                     fontWeight: 700,
-                    fontSize: '0.8rem',
+                    fontSize: '0.72rem',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 6,
+                    gap: 5,
                   }}
                 >
-                  <Download size={14} /> Download Points CSV
+                  <Download size={12} /> Download Points CSV
                 </button>
               </div>
             </div>
@@ -1716,45 +1724,45 @@ export default function ClientVenuePortal() {
         {/* ══════════ TAB 6: LAYOUT CUSTOMIZATION & 3D MAPS ══════════ */}
         {activeTab === 'customization' && (
           <div>
-            <div style={{ marginBottom: 24 }}>
-              <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fff', margin: '0 0 6px' }}>
+            <div style={{ marginBottom: 18 }}>
+              <h2 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#fff', margin: '0 0 4px' }}>
                 Customer Layout Styles & Customization
               </h2>
-              <p style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.6)', margin: 0 }}>
+              <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', margin: 0 }}>
                 Choose how customers view and interact with your gaming stations on your website ({clientConfig.brandName}).
               </p>
             </div>
 
             {/* Layout Style Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginBottom: 32 }}>
-              <div style={{ padding: '18px', borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(56,189,248,0.3)' }}>
-                <div style={{ fontSize: '1.4rem', marginBottom: 8 }}>🔲</div>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>3D Cyber Cards Grid</h3>
-                <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, margin: 0 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, marginBottom: 22 }}>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(56,189,248,0.3)' }}>
+                <div style={{ fontSize: '1.1rem', marginBottom: 6 }}>🔲</div>
+                <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff', margin: '0 0 4px' }}>3D Cyber Cards Grid</h3>
+                <p style={{ fontSize: '0.66rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, margin: 0 }}>
                   High-energy cards with animated glowing borders, live in-game status, hardware specs badges, and installed games tags.
                 </p>
               </div>
 
-              <div style={{ padding: '18px', borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(168,85,247,0.3)' }}>
-                <div style={{ fontSize: '1.4rem', marginBottom: 8 }}>📦</div>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>Arena Pods & Zones</h3>
-                <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, margin: 0 }}>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(168,85,247,0.3)' }}>
+                <div style={{ fontSize: '1.1rem', marginBottom: 6 }}>📦</div>
+                <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff', margin: '0 0 4px' }}>Arena Pods & Zones</h3>
+                <p style={{ fontSize: '0.66rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, margin: 0 }}>
                   Groups your stations by physical zone (e.g., PC Master Race Arena, PS5 VIP Booths, Motion Simulators, VR Cage).
                 </p>
               </div>
 
-              <div style={{ padding: '18px', borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(34,197,94,0.3)' }}>
-                <div style={{ fontSize: '1.4rem', marginBottom: 8 }}>📋</div>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>Competitive Table List</h3>
-                <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, margin: 0 }}>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(34,197,94,0.3)' }}>
+                <div style={{ fontSize: '1.1rem', marginBottom: 6 }}>📋</div>
+                <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff', margin: '0 0 4px' }}>Competitive Table List</h3>
+                <p style={{ fontSize: '0.66rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, margin: 0 }}>
                   High-density tabular list designed for competitive esports gamers who want fast filtering and 1-click booking.
                 </p>
               </div>
 
-              <div style={{ padding: '18px', borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(234,179,8,0.3)' }}>
-                <div style={{ fontSize: '1.4rem', marginBottom: 8 }}>🗺️</div>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>Interactive Floor Plan</h3>
-                <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, margin: 0 }}>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(234,179,8,0.3)' }}>
+                <div style={{ fontSize: '1.1rem', marginBottom: 6 }}>🗺️</div>
+                <h3 style={{ fontSize: '0.85rem', fontWeight: 700, color: '#fff', margin: '0 0 4px' }}>Interactive Floor Plan</h3>
+                <p style={{ fontSize: '0.66rem', color: 'rgba(255,255,255,0.6)', lineHeight: 1.4, margin: 0 }}>
                   Top-down visual station bays with live pulsing green/red indicators reflecting real-time occupancy.
                 </p>
               </div>
@@ -1763,25 +1771,25 @@ export default function ClientVenuePortal() {
             {/* Ask Developer for Custom Layout Card */}
             <div
               style={{
-                padding: '24px 28px',
-                borderRadius: 16,
+                padding: '16px 18px',
+                borderRadius: 12,
                 background: 'linear-gradient(135deg, rgba(124,58,237,0.12) 0%, rgba(2,132,199,0.1) 100%)',
                 border: '1px solid rgba(124,58,237,0.3)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                gap: 20,
+                gap: 14,
               }}
             >
-              <div style={{ maxWidth: 640 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <Sparkles size={18} color="#c084fc" />
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+              <div style={{ maxWidth: 540 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <Sparkles size={15} color="#c084fc" />
+                  <h3 style={{ fontSize: '0.92rem', fontWeight: 800, color: '#fff', margin: 0 }}>
                     Need a Bespoke Venue Layout or Interactive 3D Arena Map?
                   </h3>
                 </div>
-                <p style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.7)', margin: 0, lineHeight: 1.5 }}>
+                <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.7)', margin: 0, lineHeight: 1.4 }}>
                   Have multiple floors, sponsor logo placements, custom table configurations, or want a custom 3D isometric model of your actual gaming center? Request custom engineering directly from our platform developer.
                 </p>
               </div>
@@ -1790,21 +1798,21 @@ export default function ClientVenuePortal() {
                 type="button"
                 onClick={() => setShowDevModal(true)}
                 style={{
-                  padding: '11px 22px',
-                  borderRadius: 10,
+                  padding: '8px 16px',
+                  borderRadius: 8,
                   border: 'none',
                   background: 'linear-gradient(135deg, #7c3aed 0%, #0284c7 100%)',
                   color: '#fff',
                   fontWeight: 800,
-                  fontSize: '0.84rem',
+                  fontSize: '0.76rem',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 8,
-                  boxShadow: '0 4px 18px rgba(124,58,237,0.35)',
+                  gap: 6,
+                  boxShadow: '0 4px 14px rgba(124,58,237,0.35)',
                 }}
               >
-                <MessageSquare size={16} />
+                <MessageSquare size={14} />
                 Ask Developer for Custom Layout
               </button>
             </div>
@@ -1823,39 +1831,39 @@ export default function ClientVenuePortal() {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: 20,
+              padding: 14,
             }}
           >
             <div
               style={{
-                width: 'min(500px, 100%)',
+                width: 'min(440px, 100%)',
                 background: '#0e0b1a',
                 border: '1px solid rgba(124,58,237,0.4)',
-                borderRadius: 20,
-                padding: '24px 28px',
+                borderRadius: 14,
+                padding: '16px 18px',
                 boxShadow: '0 24px 80px rgba(0,0,0,0.9), 0 0 50px rgba(124,58,237,0.2)',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Sparkles size={20} color="#c084fc" />
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Sparkles size={16} color="#c084fc" />
+                  <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: '#fff', margin: 0 }}>
                     Custom Layout Request
                   </h3>
                 </div>
                 <button
                   onClick={() => setShowDevModal(false)}
-                  style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', fontSize: '1.2rem', cursor: 'pointer' }}
+                  style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.4)', fontSize: '1rem', cursor: 'pointer' }}
                 >
                   ✕
                 </button>
               </div>
 
               {devSent ? (
-                <div style={{ textAlign: 'center', padding: '24px 0' }}>
-                  <CheckCircle2 size={48} color="#22c55e" style={{ margin: '0 auto 12px' }} />
-                  <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>Request Dispatched!</div>
-                  <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.6)', marginTop: 6 }}>
+                <div style={{ textAlign: 'center', padding: '20px 0' }}>
+                  <CheckCircle2 size={36} color="#22c55e" style={{ margin: '0 auto 10px' }} />
+                  <div style={{ fontSize: '0.96rem', fontWeight: 700, color: '#fff' }}>Request Dispatched!</div>
+                  <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>
                     Platform Developer (ayanmalaviya111@gmail.com) has received your custom layout inquiry.
                   </div>
                 </div>
@@ -1869,12 +1877,12 @@ export default function ClientVenuePortal() {
                     setDevMessage('');
                   }, 2400);
                 }}>
-                  <p style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.65)', lineHeight: 1.5, marginBottom: 16 }}>
+                  <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.65)', lineHeight: 1.4, marginBottom: 12 }}>
                     Describe your venue layout, floor zoning, preferred 3D camera angles, or sponsor branding specifications.
                   </p>
 
-                  <div style={{ marginBottom: 14 }}>
-                    <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <div style={{ marginBottom: 10 }}>
+                    <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                       VENUE & OWNER
                     </label>
                     <input
@@ -1883,35 +1891,35 @@ export default function ClientVenuePortal() {
                       value={`${clientConfig.brandName} (${currentUser?.email || 'Owner'})`}
                       style={{
                         width: '100%',
-                        padding: '10px 12px',
-                        borderRadius: 8,
+                        padding: '7px 10px',
+                        borderRadius: 6,
                         background: 'rgba(255,255,255,0.04)',
                         border: '1px solid rgba(255,255,255,0.1)',
                         color: 'rgba(255,255,255,0.7)',
-                        fontSize: '0.82rem',
+                        fontSize: '0.75rem',
                         boxSizing: 'border-box',
                       }}
                     />
                   </div>
 
-                  <div style={{ marginBottom: 18 }}>
-                    <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
                       DESCRIBE YOUR CUSTOM LAYOUT REQUIREMENTS *
                     </label>
                     <textarea
                       required
-                      rows={4}
-                      placeholder="e.g. We have 10 PCs facing each other in 2 rows, 2 racing rigs at the front, and 4 PS5 VIP couch booths along the back wall. We'd love an interactive 3D floor map with live LED station status..."
+                      rows={3}
+                      placeholder="e.g. We have 10 PCs facing each other in 2 rows, 2 racing rigs at the front, and 4 PS5 VIP couch booths along the back wall..."
                       value={devMessage}
                       onChange={(e) => setDevMessage(e.target.value)}
                       style={{
                         width: '100%',
-                        padding: '10px 12px',
-                        borderRadius: 8,
+                        padding: '7px 10px',
+                        borderRadius: 6,
                         background: 'rgba(255,255,255,0.06)',
                         border: '1px solid rgba(124,58,237,0.3)',
                         color: '#fff',
-                        fontSize: '0.82rem',
+                        fontSize: '0.75rem',
                         outline: 'none',
                         resize: 'none',
                         boxSizing: 'border-box',
@@ -1924,21 +1932,21 @@ export default function ClientVenuePortal() {
                     type="submit"
                     style={{
                       width: '100%',
-                      padding: '12px',
-                      borderRadius: 10,
+                      padding: '8px 14px',
+                      borderRadius: 8,
                       border: 'none',
                       background: 'linear-gradient(135deg, #7c3aed 0%, #0284c7 100%)',
                       color: '#fff',
                       fontWeight: 700,
-                      fontSize: '0.88rem',
+                      fontSize: '0.78rem',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 8,
+                      gap: 6,
                     }}
                   >
-                    <Send size={15} /> Submit Request to Lead Developer
+                    <Send size={13} /> Submit Request to Lead Developer
                   </button>
                 </form>
               )}
@@ -1967,26 +1975,26 @@ export default function ClientVenuePortal() {
               alignItems: 'center',
               justifyContent: 'center',
               zIndex: 9999,
-              padding: 16,
+              padding: 14,
             }}
           >
             <div
               style={{
                 background: '#120f24',
                 border: '1px solid rgba(255,255,255,0.15)',
-                borderRadius: 16,
-                padding: 24,
+                borderRadius: 14,
+                padding: '16px 18px',
                 width: '100%',
-                maxWidth: 480,
+                maxWidth: 440,
                 boxShadow: '0 20px 40px rgba(0,0,0,0.6)',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>
+                  <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 700, color: '#fff' }}>
                     🎮 Start Live Session & Make Busy
                   </h3>
-                  <div style={{ fontSize: '0.75rem', color: '#38bdf8', marginTop: 4 }}>
+                  <div style={{ fontSize: '0.68rem', color: '#38bdf8', marginTop: 3 }}>
                     Station: <strong>{busyModalStation.name}</strong> ({busyModalStation.type.toUpperCase()}) • ₹{busyModalStation.hourlyRate}/hr
                   </div>
                 </div>
@@ -1997,9 +2005,9 @@ export default function ClientVenuePortal() {
                     border: '1px solid rgba(255,255,255,0.1)',
                     color: 'rgba(255,255,255,0.7)',
                     borderRadius: 6,
-                    padding: '4px 8px',
+                    padding: '3px 7px',
                     cursor: 'pointer',
-                    fontSize: '0.85rem',
+                    fontSize: '0.78rem',
                   }}
                 >
                   ✕
@@ -2007,8 +2015,8 @@ export default function ClientVenuePortal() {
               </div>
 
               <form onSubmit={handleConfirmMakeBusy}>
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
                     PLAYER / CUSTOMER NAME (OPTIONAL)
                   </label>
                   <input
@@ -2018,20 +2026,20 @@ export default function ClientVenuePortal() {
                     onChange={(e) => setBusyCustomerName(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
                   />
                 </div>
 
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
                     PLAYER PHONE (OPTIONAL)
                   </label>
                   <input
@@ -2041,20 +2049,20 @@ export default function ClientVenuePortal() {
                     onChange={(e) => setBusyCustomerPhone(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
                   />
                 </div>
 
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
                     CURRENT GAME BEING PLAYED *
                   </label>
                   <input
@@ -2065,22 +2073,22 @@ export default function ClientVenuePortal() {
                     onChange={(e) => setBusyCurrentGame(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: 8,
+                      padding: '7px 10px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(56,189,248,0.3)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       outline: 'none',
                       boxSizing: 'border-box',
                     }}
                   />
                   {Array.isArray(busyModalStation.availableGames) && busyModalStation.availableGames.length > 0 && (
-                    <div style={{ marginTop: 8 }}>
-                      <span style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: 4 }}>
+                    <div style={{ marginTop: 6 }}>
+                      <span style={{ fontSize: '0.64rem', color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: 3 }}>
                         Quick-pick from installed games:
                       </span>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                         {busyModalStation.availableGames.map((g, idx) => (
                           <button
                             type="button"
@@ -2090,9 +2098,9 @@ export default function ClientVenuePortal() {
                               background: busyCurrentGame === g ? 'rgba(56,189,248,0.25)' : 'rgba(255,255,255,0.06)',
                               border: `1px solid ${busyCurrentGame === g ? '#38bdf8' : 'rgba(255,255,255,0.12)'}`,
                               color: busyCurrentGame === g ? '#38bdf8' : 'rgba(255,255,255,0.8)',
-                              borderRadius: 6,
-                              padding: '3px 8px',
-                              fontSize: '0.68rem',
+                              borderRadius: 5,
+                              padding: '2px 6px',
+                              fontSize: '0.64rem',
                               cursor: 'pointer',
                             }}
                           >
@@ -2104,23 +2112,23 @@ export default function ClientVenuePortal() {
                   )}
                 </div>
 
-                <div style={{ marginBottom: 20 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
                     SESSION DURATION
                   </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
                     {['30 mins', '1 hour', '2 hours', 'Open'].map((dur) => (
                       <button
                         type="button"
                         key={dur}
                         onClick={() => setBusyDuration(dur)}
                         style={{
-                          padding: '7px 4px',
-                          borderRadius: 6,
+                          padding: '5px 4px',
+                          borderRadius: 5,
                           border: `1px solid ${busyDuration === dur ? '#7c3aed' : 'rgba(255,255,255,0.12)'}`,
                           background: busyDuration === dur ? 'rgba(124,58,237,0.25)' : 'rgba(255,255,255,0.04)',
                           color: busyDuration === dur ? '#c4b5fd' : 'rgba(255,255,255,0.7)',
-                          fontSize: '0.75rem',
+                          fontSize: '0.7rem',
                           fontWeight: 600,
                           cursor: 'pointer',
                         }}
@@ -2131,18 +2139,18 @@ export default function ClientVenuePortal() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     type="button"
                     onClick={() => setBusyModalStation(null)}
                     style={{
                       flex: 1,
-                      padding: '10px',
-                      borderRadius: 8,
+                      padding: '7px',
+                      borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.12)',
                       color: 'rgba(255,255,255,0.7)',
-                      fontSize: '0.85rem',
+                      fontSize: '0.76rem',
                       fontWeight: 600,
                       cursor: 'pointer',
                     }}
@@ -2154,21 +2162,21 @@ export default function ClientVenuePortal() {
                     disabled={savingBusySession}
                     style={{
                       flex: 2,
-                      padding: '10px',
-                      borderRadius: 8,
+                      padding: '7px',
+                      borderRadius: 6,
                       border: 'none',
                       background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
                       color: '#fff',
-                      fontSize: '0.85rem',
+                      fontSize: '0.76rem',
                       fontWeight: 700,
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 6,
+                      gap: 5,
                     }}
                   >
-                    {savingBusySession ? <Loader2 size={16} className="adm-spin" /> : <Gamepad2 size={16} />}
+                    {savingBusySession ? <Loader2 size={13} className="adm-spin" /> : <Gamepad2 size={13} />}
                     Confirm & Make Busy
                   </button>
                 </div>

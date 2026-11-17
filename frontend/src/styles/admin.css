@@ -581,4 +581,30 @@
     padding: 6px 10px;
     font-size: 0.72rem;
   }
+
+  /* Compact Mobile Dashboard (~25% scaling for scannable UI) */
+  .adm-main {
+    padding-top: 72px !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    padding-bottom: 36px !important;
+  }
+  .adm-tabs-row {
+    padding-bottom: 6px !important;
+    margin-bottom: 14px !important;
+    gap: 5px !important;
+    scrollbar-width: thin;
+  }
+  .adm-tabs-row button {
+    padding: 5px 10px !important;
+    font-size: 0.72rem !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  .adm-card-wrap {
+    padding: 12px 14px !important;
+  }
+  .super-admin-title {
+    font-size: 1.15rem !important;
+  }
 }
