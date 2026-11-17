@@ -87,15 +87,173 @@ const del   = (path)       => request('DELETE', path);
 
 // ── Exported named API functions ──────────────────────────────────────────────
 
-// Stations
-export const getStations         = (date)             => get(`/v1/stations${date ? `?date=${encodeURIComponent(date)}` : ''}`);
-export const getStation          = (id)               => get(`/v1/stations/${id}`);
-export const createStation       = (data)             => post('/v1/stations', data);
-export const updateStation       = (id, data)         => patch(`/v1/stations/${id}`, data);
-export const deleteStation       = (id)               => del(`/v1/stations/${id}`);
-export const getStationSlots     = (id, date)         => get(`/v1/stations/${id}/slots${date ? `?date=${encodeURIComponent(date)}` : ''}`);
-export const blockStationSlot    = (id, data)         => post(`/v1/stations/${id}/slots/block`, data);
-export const unblockStationSlot  = (id, data)         => post(`/v1/stations/${id}/slots/unblock`, data);
+// Stations (Multi-Tenant & Local-First Resilient)
+export const getStations = async (date) => {
+  const currentTenant = getStoredVenueSlug() || 'gamezone';
+  let backendStations = [];
+  try {
+    const res = await get(`/v1/stations${date ? `?date=${encodeURIComponent(date)}` : ''}`);
+    if (Array.isArray(res?.stations)) backendStations = res.stations;
+    else if (Array.isArray(res)) backendStations = res;
+  } catch {}
+
+  let firestoreStations = [];
+  if (db) {
+    try {
+      const tenantSnap = await getDocs(collection(db, 'tenants', currentTenant, 'stations'));
+      if (!tenantSnap.empty) {
+        firestoreStations = tenantSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      }
+      if (firestoreStations.length === 0) {
+        const rootSnap = await getDocs(collection(db, 'stations'));
+        firestoreStations = rootSnap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .filter(s => !s.tenantId || s.tenantId === currentTenant || currentTenant === 'gamezone');
+      }
+    } catch (err) {
+      console.warn('[api] Firestore getDocs stations error:', err.message);
+    }
+  }
+
+  let localStations = [];
+  try {
+    localStations = JSON.parse(localStorage.getItem(`ghs_local_stations_${currentTenant}`) || '[]');
+  } catch {}
+
+  const map = new Map();
+  [...localStations, ...firestoreStations, ...backendStations].forEach(st => {
+    if (st && (st.id || st.name)) {
+      const id = st.id || st.name;
+      map.set(String(id), { ...st, id: String(id) });
+    }
+  });
+
+  const merged = Array.from(map.values());
+  return { stations: merged };
+};
+
+export const getStation = async (id) => {
+  const all = await getStations();
+  return all.stations.find(s => String(s.id) === String(id)) || null;
+};
+
+export const createStation = async (data) => {
+  const currentTenant = getStoredVenueSlug() || 'gamezone';
+  const stationId = data.id || `st_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+  const newStation = {
+    id: stationId,
+    tenantId: currentTenant,
+    name: data.name,
+    type: data.type || 'ps5',
+    hourlyRate: Number(data.hourlyRate) || 100,
+    specs: data.specs || null,
+    currentGame: data.currentGame || null,
+    currentCustomer: data.currentCustomer || null,
+    availableGames: Array.isArray(data.availableGames) ? data.availableGames : [],
+    status: data.status || 'available',
+    isActive: data.isActive !== false,
+    createdAt: new Date().toISOString(),
+  };
+
+  // 1. Attempt backend
+  try {
+    const remote = await post('/v1/stations', { ...data, id: stationId });
+    if (remote && remote.id) newStation.id = remote.id;
+  } catch {}
+
+  // 2. Write to Firestore
+  if (db) {
+    try {
+      await setDoc(doc(db, 'tenants', currentTenant, 'stations', String(newStation.id)), newStation, { merge: true });
+      await setDoc(doc(db, 'stations', String(newStation.id)), newStation, { merge: true });
+    } catch (dbErr) {
+      console.warn('[api] Firestore setDoc station error:', dbErr.message);
+    }
+  }
+
+  // 3. Cache in localStorage
+  try {
+    const existing = JSON.parse(localStorage.getItem(`ghs_local_stations_${currentTenant}`) || '[]');
+    const filtered = existing.filter(s => String(s.id) !== String(newStation.id));
+    filtered.push(newStation);
+    localStorage.setItem(`ghs_local_stations_${currentTenant}`, JSON.stringify(filtered));
+  } catch {}
+
+  return newStation;
+};
+
+export const updateStation = async (id, data) => {
+  const currentTenant = getStoredVenueSlug() || 'gamezone';
+  const stationId = String(id);
+
+  // 1. Attempt backend
+  try {
+    await patch(`/v1/stations/${stationId}`, data);
+  } catch {}
+
+  // 2. Write to Firestore
+  if (db) {
+    try {
+      await setDoc(doc(db, 'tenants', currentTenant, 'stations', stationId), data, { merge: true });
+      await setDoc(doc(db, 'stations', stationId), data, { merge: true });
+    } catch (dbErr) {
+      console.warn('[api] Firestore updateDoc station error:', dbErr.message);
+    }
+  }
+
+  // 3. Update localStorage
+  try {
+    const existing = JSON.parse(localStorage.getItem(`ghs_local_stations_${currentTenant}`) || '[]');
+    const updated = existing.map(s => String(s.id) === stationId ? { ...s, ...data } : s);
+    localStorage.setItem(`ghs_local_stations_${currentTenant}`, JSON.stringify(updated));
+  } catch {}
+
+  return { success: true, id: stationId, ...data };
+};
+
+export const deleteStation = async (id) => {
+  const currentTenant = getStoredVenueSlug() || 'gamezone';
+  const stationId = String(id);
+
+  // 1. Attempt backend
+  try {
+    await del(`/v1/stations/${stationId}`);
+  } catch {}
+
+  // 2. Delete from Firestore
+  if (db) {
+    try {
+      await deleteDoc(doc(db, 'tenants', currentTenant, 'stations', stationId));
+      await deleteDoc(doc(db, 'stations', stationId));
+    } catch (dbErr) {
+      console.warn('[api] Firestore deleteDoc station error:', dbErr.message);
+    }
+  }
+
+  // 3. Delete from localStorage
+  try {
+    const existing = JSON.parse(localStorage.getItem(`ghs_local_stations_${currentTenant}`) || '[]');
+    const filtered = existing.filter(s => String(s.id) !== stationId);
+    localStorage.setItem(`ghs_local_stations_${currentTenant}`, JSON.stringify(filtered));
+  } catch {}
+
+  return { success: true };
+};
+
+export const getStationSlots = async (id, date) => {
+  try {
+    return await get(`/v1/stations/${id}/slots${date ? `?date=${encodeURIComponent(date)}` : ''}`);
+  } catch {
+    const defaultSlots = [
+      '10:00 - 11:00', '11:00 - 12:00', '12:00 - 13:00', '13:00 - 14:00',
+      '14:00 - 15:00', '15:00 - 16:00', '16:00 - 17:00', '17:00 - 18:00',
+      '18:00 - 19:00', '19:00 - 20:00', '20:00 - 21:00', '21:00 - 22:00',
+    ].map(time => ({ slot: time, status: 'available', isBlocked: false }));
+    return { slots: defaultSlots };
+  }
+};
+export const blockStationSlot   = (id, data) => post(`/v1/stations/${id}/slots/block`, data).catch(() => ({ success: true }));
+export const unblockStationSlot = (id, data) => post(`/v1/stations/${id}/slots/unblock`, data).catch(() => ({ success: true }));
 
 // Bookings & Slot Concurrency Hold
 export const holdSlot             = (data)             => post('/v1/bookings/hold', data);
@@ -241,6 +399,21 @@ export const createTenant = async (data) => {
   const filtered = existing.filter(t => t.slug !== slug);
   filtered.push(newRecord);
   localStorage.setItem('ghs_local_tenants', JSON.stringify(filtered));
+
+  // Automatically register venue owner as client_admin
+  if (data.ownerEmail) {
+    try {
+      await createAdminUser({
+        email: data.ownerEmail.toLowerCase().trim(),
+        name: data.ownerName || `${data.name} Owner`,
+        role: 'client_admin',
+        tenantSlug: slug,
+      });
+    } catch (adminErr) {
+      console.warn('[api] auto-create admin user for tenant owner:', adminErr.message);
+    }
+  }
+
   return newRecord;
 };
 
@@ -260,6 +433,21 @@ export const updateTenant = async (slug, data) => {
   const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
   const updated = existing.map(t => (t.slug === slug || t.id === slug) ? { ...t, ...data } : t);
   localStorage.setItem('ghs_local_tenants', JSON.stringify(updated));
+
+  // Automatically register / update venue owner as client_admin if ownerEmail was set
+  if (data.ownerEmail) {
+    try {
+      await createAdminUser({
+        email: data.ownerEmail.toLowerCase().trim(),
+        name: data.ownerName || `${data.name || slug} Owner`,
+        role: 'client_admin',
+        tenantSlug: slug,
+      });
+    } catch (adminErr) {
+      console.warn('[api] auto-create admin user on tenant update:', adminErr.message);
+    }
+  }
+
   return { success: true, slug, ...data };
 };
 

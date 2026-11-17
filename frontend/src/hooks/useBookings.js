@@ -19,10 +19,19 @@ export default function useBookings(uid) {
     const q = query(
       collection(db, 'bookings'),
       where('uid', '==', uid),
-      orderBy('bookedAt', 'desc'),
     );
     const unsub = onSnapshot(q,
-      (snap) => { setBookings(snap.docs.map(d => ({ id: d.id, ...d.data() }))); setLoading(false); setError(null); },
+      (snap) => {
+        const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => {
+          const tA = a.bookedAt?.toMillis ? a.bookedAt.toMillis() : new Date(a.bookedAt || 0).getTime();
+          const tB = b.bookedAt?.toMillis ? b.bookedAt.toMillis() : new Date(b.bookedAt || 0).getTime();
+          return tB - tA;
+        });
+        setBookings(list);
+        setLoading(false);
+        setError(null);
+      },
       (err)  => { console.error('[useBookings]', err.message); setError(err.message); setLoading(false); },
     );
     return unsub;

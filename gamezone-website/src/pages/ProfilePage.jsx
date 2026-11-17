@@ -376,9 +376,17 @@ function PasswordSection({ user }) {
 
 /* ─── Main Page ─── */
 export default function ProfilePage() {
-  const user     = useAuthStore(s => s.user);
-  const loading  = useAuthStore(s => s.loading);
-  const navigate = useNavigate();
+  const authStoreUser = useAuthStore(s => s.user);
+  const loading       = useAuthStore(s => s.loading);
+  const navigate      = useNavigate();
+
+  // Multi-tier user resolution: authStore -> Firebase auth.currentUser -> LocalStorage
+  const user = authStoreUser || auth.currentUser || (() => {
+    try {
+      const c = localStorage.getItem('ghs_member_user') || localStorage.getItem('ghs_portal_user') || localStorage.getItem('ghs_superadmin_user');
+      return c ? JSON.parse(c) : null;
+    } catch { return null; }
+  })();
 
   const [profile, setProfile] = useState(null);
   const [profLoading, setPL]  = useState(true);
@@ -390,11 +398,33 @@ export default function ProfilePage() {
   const loadProfile = async () => {
     if (!user) return;
     setPL(true);
-    try { const p = await getUserProfile(user.uid); setProfile(p); }
-    finally { setPL(false); }
+    try {
+      let p = null;
+      if (user.uid) {
+        p = await getUserProfile(user.uid).catch(() => null);
+      }
+      if (!p) {
+        p = {
+          name: user.displayName || user.name || user.email?.split('@')[0] || 'User',
+          email: user.email || '',
+          phone: user.phone || '',
+          role: user.role || 'member',
+        };
+      }
+      setProfile(p);
+    } catch {
+      setProfile({
+        name: user.displayName || user.name || 'User',
+        email: user.email || '',
+        phone: '',
+        role: 'member',
+      });
+    } finally {
+      setPL(false);
+    }
   };
 
-  useEffect(() => { loadProfile(); }, [user]); // eslint-disable-line
+  useEffect(() => { loadProfile(); }, [user?.uid, user?.email]); // eslint-disable-line
 
   if (loading || profLoading) return (
     <div style={{ minHeight: '100dvh', background: '#0d0d0f', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

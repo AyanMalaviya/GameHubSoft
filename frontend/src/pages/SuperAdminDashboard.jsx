@@ -242,6 +242,12 @@ export default function SuperAdminDashboard() {
 
   // Delete Admin
   const handleDeleteAdmin = async (id, email) => {
+    const emailNorm = (email || '').toLowerCase().trim();
+    const matchingTenant = tenants.find(t => t.ownerEmail && t.ownerEmail.toLowerCase().trim() === emailNorm);
+    if (matchingTenant) {
+      setActionError(`Cannot delete '${email}'. This account is the registered Venue Owner of '${matchingTenant.name}' (${matchingTenant.slug}). A venue owner cannot be deleted until the venue itself is deleted.`);
+      return;
+    }
     if (!window.confirm(`Are you sure you want to revoke admin rights for ${email}?`)) return;
     try {
       await deleteAdminUser(id);
@@ -317,12 +323,26 @@ export default function SuperAdminDashboard() {
     setSavingTenantEdit(true);
     setActionError(null);
     try {
+      const ownerEmail = editTenantOwner.trim().toLowerCase() || null;
       await updateTenant(editingTenant.slug, {
         name: editTenantName.trim(),
         customDomain: editTenantDomain.trim() || null,
-        ownerEmail: editTenantOwner.trim().toLowerCase() || null,
+        ownerEmail,
       });
-      setActionSuccess(`Venue '${editingTenant.name}' updated successfully!`);
+
+      // Ensure Venue Owner is automatically registered as client_admin
+      if (ownerEmail) {
+        try {
+          await createAdminUser({
+            email: ownerEmail,
+            name: `${editTenantName.trim()} Owner`,
+            role: 'client_admin',
+            tenantSlug: editingTenant.slug,
+          });
+        } catch {}
+      }
+
+      setActionSuccess(`Venue '${editTenantName.trim()}' updated successfully!`);
       setEditingTenant(null);
       await loadPlatformData();
     } catch (err) {
@@ -332,7 +352,20 @@ export default function SuperAdminDashboard() {
     }
   };
 
-  // Create Venue / Tenant
+  const handleDeleteTenant = async (tenant) => {
+    if (!window.confirm(`Delete venue '${tenant.name}' (${tenant.slug})? This will deactivate the venue.`)) return;
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await deactivateTenant(tenant.slug);
+      setActionSuccess(`Venue '${tenant.name}' deleted successfully!`);
+      await loadPlatformData();
+    } catch (err) {
+      setActionError(err.message || 'Failed to delete venue');
+    }
+  };
+
+  // Create Venue / Tenant (Automatically registers Owner as Venue Admin)
   const handleCreateTenant = async (e) => {
     e.preventDefault();
     if (!newTenantSlug.trim() || !newTenantName.trim()) return;
@@ -340,13 +373,32 @@ export default function SuperAdminDashboard() {
     setActionError(null);
     setActionSuccess(null);
     try {
+      const slug = newTenantSlug.trim().toLowerCase();
+      const name = newTenantName.trim();
+      const domain = newTenantDomain.trim() || undefined;
+      const ownerEmail = newTenantOwner.trim().toLowerCase() || undefined;
+
       await createTenant({
-        slug: newTenantSlug.trim().toLowerCase(),
-        name: newTenantName.trim(),
-        customDomain: newTenantDomain.trim() || undefined,
-        ownerEmail: newTenantOwner.trim() || undefined,
+        slug,
+        name,
+        customDomain: domain,
+        ownerEmail,
       });
-      setActionSuccess(`Venue '${newTenantName}' provisioned successfully!`);
+
+      if (ownerEmail) {
+        try {
+          await createAdminUser({
+            email: ownerEmail,
+            name: `${name} Owner`,
+            role: 'client_admin',
+            tenantSlug: slug,
+          });
+        } catch {}
+        setActionSuccess(`Venue '${name}' provisioned and '${ownerEmail}' automatically registered as Venue Admin!`);
+      } else {
+        setActionSuccess(`Venue '${name}' provisioned successfully!`);
+      }
+
       setNewTenantSlug('');
       setNewTenantName('');
       setNewTenantDomain('');
@@ -928,73 +980,119 @@ export default function SuperAdminDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {adminsList.map((admin) => (
-                    <tr key={admin.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                      <td style={{ padding: '12px 16px', fontWeight: 600, color: '#fff' }}>
-                        {admin.email}
-                      </td>
-                      <td style={{ padding: '12px 16px', color: 'rgba(255,255,255,0.7)' }}>
-                        {admin.name || '—'}
-                      </td>
-                      <td style={{ padding: '12px 16px' }}>
-                        <span
-                          style={{
-                            padding: '3px 8px',
-                            borderRadius: 6,
-                            fontSize: '0.7rem',
-                            fontWeight: 700,
-                            background: admin.role === 'super_admin' ? 'rgba(236,72,153,0.15)' : 'rgba(56,189,248,0.15)',
-                            color: admin.role === 'super_admin' ? '#f472b6' : '#38bdf8',
-                            border: `1px solid ${admin.role === 'super_admin' ? 'rgba(236,72,153,0.3)' : 'rgba(56,189,248,0.3)'}`,
-                          }}
-                        >
-                          {admin.role === 'super_admin' ? 'SUPER ADMIN' : 'CLIENT ADMIN'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '12px 16px', color: '#c084fc' }}>
-                        {admin.tenant?.name ? `${admin.tenant.name} (${admin.tenant.slug})` : admin.tenantSlug || 'All Venues'}
-                      </td>
-                      <td style={{ padding: '12px 16px' }}>
-                        <span style={{ color: admin.isActive ? '#4ade80' : '#f87171', fontWeight: 600 }}>
-                          {admin.isActive ? '● Active' : '○ Disabled'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '12px 16px', textAlign: 'right' }}>
-                        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                          <button
-                            onClick={() => handleToggleAdminStatus(admin)}
-                            title={admin.isActive ? 'Disable Admin' : 'Enable Admin'}
+                  {adminsList.map((admin) => {
+                    const emailNorm = (admin.email || '').toLowerCase().trim();
+                    const ownerOfVenue = tenants.find(t => t.ownerEmail && t.ownerEmail.toLowerCase().trim() === emailNorm);
+                    return (
+                      <tr key={admin.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                        <td style={{ padding: '12px 16px', fontWeight: 600, color: '#fff' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span>{admin.email}</span>
+                            {ownerOfVenue && (
+                              <span
+                                title={`Registered Owner of '${ownerOfVenue.name}' (${ownerOfVenue.slug})`}
+                                style={{
+                                  fontSize: '0.62rem',
+                                  background: 'rgba(234,179,8,0.15)',
+                                  color: '#fbbf24',
+                                  border: '1px solid rgba(234,179,8,0.3)',
+                                  padding: '1px 6px',
+                                  borderRadius: 4,
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 3,
+                                }}
+                              >
+                                👑 VENUE OWNER
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td style={{ padding: '12px 16px', color: 'rgba(255,255,255,0.7)' }}>
+                          {admin.name || '—'}
+                        </td>
+                        <td style={{ padding: '12px 16px' }}>
+                          <span
                             style={{
-                              padding: '5px 8px',
+                              padding: '3px 8px',
                               borderRadius: 6,
-                              background: 'rgba(255,255,255,0.06)',
-                              border: '1px solid rgba(255,255,255,0.1)',
-                              color: '#fff',
-                              fontSize: '0.72rem',
-                              cursor: 'pointer',
+                              fontSize: '0.7rem',
+                              fontWeight: 700,
+                              background: admin.role === 'super_admin' ? 'rgba(236,72,153,0.15)' : 'rgba(56,189,248,0.15)',
+                              color: admin.role === 'super_admin' ? '#f472b6' : '#38bdf8',
+                              border: `1px solid ${admin.role === 'super_admin' ? 'rgba(236,72,153,0.3)' : 'rgba(56,189,248,0.3)'}`,
                             }}
                           >
-                            {admin.isActive ? 'Disable' : 'Enable'}
-                          </button>
-                          <button
-                            onClick={() => handleDeleteAdmin(admin.id, admin.email)}
-                            title="Revoke Admin"
-                            style={{
-                              padding: '5px 8px',
-                              borderRadius: 6,
-                              background: 'rgba(239,68,68,0.15)',
-                              border: '1px solid rgba(239,68,68,0.3)',
-                              color: '#f87171',
-                              fontSize: '0.72rem',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            {admin.role === 'super_admin' ? 'SUPER ADMIN' : 'CLIENT ADMIN'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px 16px', color: '#c084fc' }}>
+                          {admin.tenant?.name ? `${admin.tenant.name} (${admin.tenant.slug})` : admin.tenantSlug || 'All Venues'}
+                        </td>
+                        <td style={{ padding: '12px 16px' }}>
+                          <span style={{ color: admin.isActive ? '#4ade80' : '#f87171', fontWeight: 600 }}>
+                            {admin.isActive ? '● Active' : '○ Disabled'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                            <button
+                              onClick={() => handleToggleAdminStatus(admin)}
+                              title={admin.isActive ? 'Disable Admin' : 'Enable Admin'}
+                              style={{
+                                padding: '5px 8px',
+                                borderRadius: 6,
+                                background: 'rgba(255,255,255,0.06)',
+                                border: '1px solid rgba(255,255,255,0.1)',
+                                color: '#fff',
+                                fontSize: '0.72rem',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {admin.isActive ? 'Disable' : 'Enable'}
+                            </button>
+                            {ownerOfVenue ? (
+                              <button
+                                disabled
+                                title={`Protected: Venue Owner of '${ownerOfVenue.name}'. To revoke, delete this venue first.`}
+                                style={{
+                                  padding: '5px 8px',
+                                  borderRadius: 6,
+                                  background: 'rgba(255,255,255,0.04)',
+                                  border: '1px solid rgba(255,255,255,0.08)',
+                                  color: 'rgba(255,255,255,0.35)',
+                                  fontSize: '0.72rem',
+                                  cursor: 'not-allowed',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                }}
+                              >
+                                <Lock size={11} /> Owner
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => handleDeleteAdmin(admin.id, admin.email)}
+                                title="Revoke Admin"
+                                style={{
+                                  padding: '5px 8px',
+                                  borderRadius: 6,
+                                  background: 'rgba(239,68,68,0.15)',
+                                  border: '1px solid rgba(239,68,68,0.3)',
+                                  color: '#f87171',
+                                  fontSize: '0.72rem',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {adminsList.length === 0 && (
                     <tr>
                       <td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
@@ -1191,6 +1289,47 @@ export default function SuperAdminDashboard() {
                       <span>🎮 Stations: <strong>{t.stationsCount ?? 0}</strong></span>
                       <span>📅 Bookings: <strong>{t.bookingsCount ?? 0}</strong></span>
                     </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8, marginTop: 16, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 12 }}>
+                    <button
+                      onClick={() => handleStartEditTenant(t)}
+                      style={{
+                        flex: 1,
+                        padding: '6px 10px',
+                        borderRadius: 6,
+                        background: 'rgba(124,58,237,0.15)',
+                        border: '1px solid rgba(124,58,237,0.3)',
+                        color: '#c4b5fd',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <Edit3 size={13} /> Edit Venue
+                    </button>
+                    <button
+                      onClick={() => handleDeleteTenant(t)}
+                      title={`Delete venue ${t.name}`}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: 6,
+                        background: 'rgba(239,68,68,0.15)',
+                        border: '1px solid rgba(239,68,68,0.3)',
+                        color: '#f87171',
+                        fontSize: '0.75rem',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <Trash2 size={13} /> Delete
+                    </button>
                   </div>
                 </div>
               ))}
@@ -1599,6 +1738,179 @@ export default function SuperAdminDashboard() {
                   </div>
                 )}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* ══════════ EDIT VENUE MODAL ══════════ */}
+        {editingTenant && (
+          <div
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              background: 'rgba(0,0,0,0.75)',
+              backdropFilter: 'blur(5px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 9999,
+              padding: 16,
+            }}
+          >
+            <div
+              style={{
+                background: '#120f24',
+                border: '1px solid rgba(255,255,255,0.15)',
+                borderRadius: 16,
+                padding: 24,
+                width: '100%',
+                maxWidth: 480,
+                boxShadow: '0 20px 40px rgba(0,0,0,0.6)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>
+                    ✏️ Edit Venue: {editingTenant.name}
+                  </h3>
+                  <div style={{ fontSize: '0.75rem', color: '#a78bfa', marginTop: 2 }}>
+                    Slug: <strong>{editingTenant.slug}</strong>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setEditingTenant(null)}
+                  style={{
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    color: 'rgba(255,255,255,0.7)',
+                    borderRadius: 6,
+                    padding: '4px 8px',
+                    cursor: 'pointer',
+                    fontSize: '0.85rem',
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveEditTenant}>
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                    VENUE DISPLAY NAME *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editTenantName}
+                    onChange={(e) => setEditTenantName(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      color: '#fff',
+                      fontSize: '0.85rem',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                    CUSTOM DOMAIN / WEBSITE URL (OPTIONAL)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. gamezoneayan.vercel.app"
+                    value={editTenantDomain}
+                    onChange={(e) => setEditTenantDomain(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      color: '#fff',
+                      fontSize: '0.85rem',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div style={{ marginBottom: 20 }}>
+                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
+                    OWNER GOOGLE EMAIL (AUTO-REGISTERED AS VENUE ADMIN)
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="e.g. owner@venue.com"
+                    value={editTenantOwner}
+                    onChange={(e) => setEditTenantOwner(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: 8,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(124,58,237,0.3)',
+                      color: '#fff',
+                      fontSize: '0.85rem',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)', marginTop: 4 }}>
+                    💡 Updating the owner automatically grants Venue Admin privileges for this venue.
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button
+                    type="button"
+                    onClick={() => setEditingTenant(null)}
+                    style={{
+                      flex: 1,
+                      padding: '10px',
+                      borderRadius: 8,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      color: 'rgba(255,255,255,0.7)',
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingTenantEdit}
+                    style={{
+                      flex: 2,
+                      padding: '10px',
+                      borderRadius: 8,
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #7c3aed 0%, #0284c7 100%)',
+                      color: '#fff',
+                      fontSize: '0.85rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    {savingTenantEdit ? <Loader2 size={16} className="adm-spin" /> : <Save size={16} />}
+                    Save Changes
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

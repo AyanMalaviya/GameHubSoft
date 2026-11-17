@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router-dom';
 import useAuthStore from '../store/authStore';
 
 const NeonSpinner = () => (
@@ -23,12 +23,6 @@ const NeonSpinner = () => (
  *
  * adminOnly=false (default) — requires any logged-in user.
  *   Not logged in → redirect to /auth/login.
- *
- * adminOnly=true — requires role === 'admin'.
- *   AdminDashboard has its OWN Google sign-in gate internally,
- *   so we render children for any logged-in user and let the
- *   dashboard page handle the admin-specific UI / access denial.
- *   This prevents the dashboard from auto-logging out on refresh.
  */
 const ProtectedRoute = ({ children, adminOnly = false }) => {
   const loading = useAuthStore(s => s.loading);
@@ -40,9 +34,7 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
   // Not logged in at all → send to login
   if (!user) return <Navigate to="/auth/login" replace />;
 
-  // Admin route: render the page (AdminDashboard handles its own gate)
-  // Regular protected route: user is logged in, allow through
-  return children;
+  return children ? children : <Outlet />;
 };
 
 export default ProtectedRoute;
