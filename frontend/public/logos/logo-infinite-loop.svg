@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Gradients -->
+    <linearGradient id="loopGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981" />
+      <stop offset="50%" stop-color="#06b6d4" />
+      <stop offset="100%" stop-color="#6366f1" />
+    </linearGradient>
+
+    <linearGradient id="loopGrad2" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#06b6d4" />
+      <stop offset="50%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+
+    <filter id="loopGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="10" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Deep Background -->
+  <rect width="512" height="512" rx="64" fill="#060c14" />
+
+  <!-- Orbiting Circuit Ring -->
+  <circle cx="256" cy="225" r="160" fill="none" stroke="#06b6d4" stroke-width="2" stroke-dasharray="6 8" opacity="0.3" />
+
+  <!-- Infinity / Game Loop Nodes -->
+  <g transform="translate(0, 15)">
+    <!-- Left Loop Node (Controller D-pad side) -->
+    <path 
+      d="M 256,210 C 220,150 140,150 140,210 C 140,270 220,270 256,210 Z" 
+      fill="none" 
+      stroke="url(#loopGrad1)" 
+      stroke-width="16" 
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      filter="url(#loopGlow)"
+    />
+
+    <!-- Right Loop Node (Action trigger side) -->
+    <path 
+      d="M 256,210 C 292,270 372,270 372,210 C 372,150 292,150 256,210 Z" 
+      fill="none" 
+      stroke="url(#loopGrad2)" 
+      stroke-width="16" 
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      filter="url(#loopGlow)"
+    />
+
+    <!-- Central Intersection Hub Core -->
+    <circle cx="256" cy="210" r="10" fill="#060c14" stroke="#10b981" stroke-width="4" />
+    <circle cx="256" cy="210" r="4" fill="#06b6d4" filter="url(#loopGlow)" />
+
+    <!-- Left Orbital Controller Elements -->
+    <g fill="#10b981">
+      <rect x="180" y="200" width="4" height="20" rx="2" />
+      <rect x="172" y="208" width="20" height="4" rx="2" />
+    </g>
+
+    <!-- Right Orbital Controller Elements -->
+    <g fill="#06b6d4">
+      <circle cx="330" cy="202" r="3.5" />
+      <circle cx="340" cy="210" r="3.5" />
+      <circle cx="320" cy="210" r="3.5" />
+      <circle cx="330" cy="218" r="3.5" />
+    </g>
+  </g>
+
+  <!-- Typography -->
+  <text 
+    x="256" 
+    y="432" 
+    text-anchor="middle" 
+    font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" 
+    font-weight="900" 
+    font-size="34" 
+    letter-spacing="5" 
+    fill="#ffffff"
+  >
+    GAMEHUB<tspan fill="#10b981">SOFT</tspan>
+  </text>
+
+  <text 
+    x="256" 
+    y="460" 
+    text-anchor="middle" 
+    font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" 
+    font-weight="600" 
+    font-size="12" 
+    letter-spacing="6" 
+    fill="#64748b"
+  >
+    ALWAYS-ON RESERVATION ENGINE
+  </text>
+</svg>
