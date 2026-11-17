@@ -62,7 +62,6 @@ const GameZoneLogo = ({ size = 36 }) => (
 export default function Navbar() {
   const [scrolled,   setScrolled]  = useState(false);
   const [navHidden,  setNavHidden] = useState(false);
-  const [mobileOpen, setMobile]    = useState(false);
   const lastScrollY  = useRef(0);
   const ticking      = useRef(false);
   const location     = useLocation();
@@ -120,17 +119,13 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  useEffect(() => { setMobile(false); }, [location.pathname]);
-  useEffect(() => { if (mobileOpen) setNavHidden(false); }, [mobileOpen]);
-
   const isActive = (href) =>
     href === '/' ? location.pathname === '/' : location.pathname.startsWith(href);
 
-  const goAuth = (mode) => { navigate(`/auth/${mode}`); setMobile(false); };
+  const goAuth = (mode) => { navigate(`/auth/${mode}`); };
 
   const handleDashboardClick = (e) => {
     e.preventDefault();
-    setMobile(false);
     if (roleInfo.isSuperAdmin) {
       navigate('/super-admin');
     } else {
@@ -192,56 +187,31 @@ export default function Navbar() {
           <div className="navbar-auth">
             {user ? (
               <>
-                {/* Points Wallet Pill */}
+                {/* Points Wallet Pill - Always visible on mobile & desktop */}
                 <button
                   type="button"
                   onClick={() => setWalletOpen(true)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    padding: '4px 9px',
-                    borderRadius: 99,
-                    background: 'rgba(234,179,8,0.12)',
-                    border: '1px solid rgba(234,179,8,0.3)',
-                    color: '#fbbf24',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                    transition: 'all .2s',
-                  }}
+                  className="navbar-points-pill"
                   title="Gaming Wallet"
                 >
-                  <Coins size={13} color="#fbbf24" />
+                  <Coins size={14} color="#fbbf24" />
                   <span>{points} pts</span>
                 </button>
 
-                {/* Profile Link: Clean, NO email ID */}
-                <Link to="/profile" style={{
-                  display: 'flex', alignItems: 'center', gap: 5,
-                  padding: '4px 9px', borderRadius: 8,
-                  background: isActive('/profile') ? 'rgba(124,58,237,.15)' : 'rgba(255,255,255,.05)',
-                  border: `1px solid ${isActive('/profile') ? 'rgba(124,58,237,.3)' : 'rgba(255,255,255,.08)'}`,
-                  color: isActive('/profile') ? '#c4b5fd' : 'rgba(255,255,255,.75)',
-                  textDecoration: 'none', fontSize: '0.74rem', fontWeight: 600,
-                  whiteSpace: 'nowrap',
-                  transition: 'all .2s',
-                }}
-                title="Profile"
+                {/* Profile Link: Clean, NO email ID (desktop only) */}
+                <Link
+                  to="/profile"
+                  className={`navbar-profile-link${isActive('/profile') ? ' navbar-profile-active' : ''}`}
+                  title="Profile"
                 >
                   <UserCircle2 size={15} />
                   <span>Profile</span>
                   {isAdmin && (
-                    <span style={{
-                      fontSize: '0.55rem', fontWeight: 800, letterSpacing: '0.06em',
-                      background: 'linear-gradient(90deg,#7c3aed,#a855f7)',
-                      color: '#fff', padding: '1px 4px', borderRadius: 3,
-                    }}>ADMIN</span>
+                    <span className="navbar-admin-badge">ADMIN</span>
                   )}
                 </Link>
                 <button
-                  className="navbar-btn navbar-btn-ghost"
+                  className="navbar-btn navbar-btn-ghost navbar-signout-btn"
                   onClick={logout}
                   style={{ padding: '4px 10px', fontSize: '0.74rem' }}
                 >
@@ -251,14 +221,14 @@ export default function Navbar() {
             ) : (
               <>
                 <button
-                  className="navbar-btn navbar-btn-ghost"
+                  className="navbar-btn navbar-btn-ghost navbar-login-btn"
                   onClick={() => goAuth('login')}
                   style={{ padding: '4px 12px', fontSize: '0.74rem' }}
                 >
                   Login
                 </button>
                 <button
-                  className="navbar-btn navbar-btn-primary"
+                  className="navbar-btn navbar-btn-primary navbar-register-btn"
                   onClick={() => goAuth('register')}
                   style={{ padding: '4px 12px', fontSize: '0.74rem' }}
                 >
@@ -267,221 +237,53 @@ export default function Navbar() {
               </>
             )}
           </div>
-
-          <button className="navbar-hamburger" onClick={() => setMobile(v => !v)}
-            aria-expanded={mobileOpen} aria-label="Toggle navigation">
-            <span className={`ham-line${mobileOpen ? ' ham-open-1' : ''}`} />
-            <span className={`ham-line${mobileOpen ? ' ham-open-2' : ''}`} />
-            <span className={`ham-line${mobileOpen ? ' ham-open-3' : ''}`} />
-          </button>
         </div>
       </header>
-
-      <div className={`mobile-drawer${mobileOpen ? ' drawer-open' : ''}`} aria-hidden={!mobileOpen}>
-        <div className="mobile-drawer-inner">
-          {PUBLIC_NAV.map(link => (
-            <Link key={link.label} to={link.href}
-              className={`mobile-nav-link${isActive(link.href) ? ' mobile-nav-active' : ''}`}
-              onClick={() => setMobile(false)}>{link.label}</Link>
-          ))}
-          {/* Portal Link (Only for venue admins) */}
-          {isAdmin && !roleInfo.isSuperAdmin && (
-            <Link
-              to="/portal"
-              className={`mobile-nav-link${isActive('/portal') ? ' mobile-nav-active' : ''}`}
-              onClick={() => setMobile(false)}
-            >
-              <LayoutDashboard size={14} style={{ display: 'inline', marginRight: 6, verticalAlign: 'middle' }} />
-              Portal
-            </Link>
-          )}
-          {roleInfo.isSuperAdmin && (
-            <Link
-              to="/super-admin"
-              className="mobile-nav-link mobile-nav-admin"
-              onClick={() => setMobile(false)}
-              style={{ color: '#ec4899' }}
-            >
-              <LayoutDashboard size={14} style={{ display: 'inline', marginRight: 6, verticalAlign: 'middle' }} />
-              Admin
-            </Link>
-          )}
-          {user && (
-            <>
-              <button
-                type="button"
-                onClick={() => { setWalletOpen(true); setMobile(false); }}
-                className="mobile-nav-link"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  background: 'rgba(234,179,8,0.1)',
-                  border: '1px solid rgba(234,179,8,0.3)',
-                  color: '#fbbf24',
-                  fontWeight: 700,
-                  borderRadius: 8,
-                  padding: '9px 12px',
-                  width: '100%',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-              >
-                <Coins size={15} color="#fbbf24" />
-                <span>Wallet: {points} pts</span>
-              </button>
-
-              <Link to="/profile"
-                className={`mobile-nav-link${isActive('/profile') ? ' mobile-nav-active' : ''}`}
-                onClick={() => setMobile(false)}>
-                <UserCircle2 size={14} style={{ display: 'inline', marginRight: 6, verticalAlign: 'middle' }} />
-                Profile
-              </Link>
-            </>
-          )}
-          <div className="mobile-auth-row">
-            {user ? (
-              <button className="navbar-btn navbar-btn-ghost w-full"
-                onClick={() => { logout(); setMobile(false); }}>Sign out</button>
-            ) : (
-              <>
-                <button className="navbar-btn navbar-btn-ghost" onClick={() => goAuth('login')}>Login</button>
-                <button className="navbar-btn navbar-btn-primary" onClick={() => goAuth('register')}>Register</button>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
 
       {/* ── Mobile & PWA Bottom Tab Navigator ─────────────────────── */}
       <nav
         className="pwa-bottom-tabbar"
         aria-label="Mobile Navigation"
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: 'calc(54px + env(safe-area-inset-bottom, 0px))',
-          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-          background: 'rgba(9, 7, 18, 0.94)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          borderTop: '1px solid rgba(168, 85, 247, 0.22)',
-          display: 'none',
-          justifyContent: 'space-around',
-          alignItems: 'center',
-          zIndex: 1000,
-          boxShadow: '0 -4px 24px rgba(0, 0, 0, 0.55)',
-        }}
       >
         <Link
           to="/"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flex: 1,
-            height: '100%',
-            color: isActive('/') ? '#c084fc' : 'rgba(255,255,255,0.45)',
-            textDecoration: 'none',
-            fontSize: '0.62rem',
-            fontWeight: 700,
-            gap: 3,
-            transition: 'all 0.2s',
-          }}
+          className={`pwa-tab-item${isActive('/') ? ' pwa-tab-active' : ''}`}
         >
-          <Home size={18} color={isActive('/') ? '#c084fc' : 'rgba(255,255,255,0.45)'} />
+          <Home size={18} />
           <span>Home</span>
         </Link>
 
         <Link
           to="/stations"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flex: 1,
-            height: '100%',
-            color: isActive('/stations') ? '#c084fc' : 'rgba(255,255,255,0.45)',
-            textDecoration: 'none',
-            fontSize: '0.62rem',
-            fontWeight: 700,
-            gap: 3,
-            transition: 'all 0.2s',
-          }}
+          className={`pwa-tab-item${isActive('/stations') ? ' pwa-tab-active' : ''}`}
         >
-          <Gamepad2 size={18} color={isActive('/stations') ? '#c084fc' : 'rgba(255,255,255,0.45)'} />
+          <Gamepad2 size={18} />
           <span>Stations</span>
         </Link>
 
         <Link
           to="/pricing"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flex: 1,
-            height: '100%',
-            color: isActive('/pricing') ? '#c084fc' : 'rgba(255,255,255,0.45)',
-            textDecoration: 'none',
-            fontSize: '0.62rem',
-            fontWeight: 700,
-            gap: 3,
-            transition: 'all 0.2s',
-          }}
+          className={`pwa-tab-item${isActive('/pricing') ? ' pwa-tab-active' : ''}`}
         >
-          <Tag size={18} color={isActive('/pricing') ? '#c084fc' : 'rgba(255,255,255,0.45)'} />
+          <Tag size={18} />
           <span>Pricing</span>
         </Link>
 
         {isAdmin ? (
           <Link
             to={roleInfo.isSuperAdmin ? '/super-admin' : '/portal'}
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flex: 1,
-              height: '100%',
-              color: (isActive('/portal') || isActive('/super-admin') || isActive('/admin')) ? '#ec4899' : 'rgba(255,255,255,0.45)',
-              textDecoration: 'none',
-              fontSize: '0.62rem',
-              fontWeight: 700,
-              gap: 3,
-              transition: 'all 0.2s',
-            }}
+            className={`pwa-tab-item pwa-tab-admin${(isActive('/portal') || isActive('/super-admin') || isActive('/admin')) ? ' pwa-tab-active' : ''}`}
           >
-            <LayoutDashboard size={18} color={(isActive('/portal') || isActive('/super-admin') || isActive('/admin')) ? '#ec4899' : 'rgba(255,255,255,0.45)'} />
+            <LayoutDashboard size={18} />
             <span>{roleInfo.isSuperAdmin ? 'Admin' : 'Portal'}</span>
           </Link>
         ) : (
           <button
             type="button"
             onClick={() => setWalletOpen(true)}
-            style={{
-              background: 'none',
-              border: 'none',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flex: 1,
-              height: '100%',
-              color: walletOpen ? '#fbbf24' : 'rgba(255,255,255,0.45)',
-              fontSize: '0.62rem',
-              fontWeight: 700,
-              gap: 3,
-              cursor: 'pointer',
-              transition: 'all 0.2s',
-              padding: 0,
-            }}
+            className={`pwa-tab-item${walletOpen ? ' pwa-tab-active' : ''}`}
           >
-            <Coins size={18} color={walletOpen ? '#fbbf24' : 'rgba(255,255,255,0.45)'} />
+            <Coins size={18} />
             <span>Wallet</span>
           </button>
         )}
@@ -489,47 +291,18 @@ export default function Navbar() {
         {user ? (
           <Link
             to="/profile"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flex: 1,
-              height: '100%',
-              color: isActive('/profile') ? '#c084fc' : 'rgba(255,255,255,0.45)',
-              textDecoration: 'none',
-              fontSize: '0.62rem',
-              fontWeight: 700,
-              gap: 3,
-              transition: 'all 0.2s',
-            }}
+            className={`pwa-tab-item${isActive('/profile') ? ' pwa-tab-active' : ''}`}
           >
-            <UserCircle2 size={18} color={isActive('/profile') ? '#c084fc' : 'rgba(255,255,255,0.45)'} />
+            <UserCircle2 size={18} />
             <span>Profile</span>
           </Link>
         ) : (
           <button
             type="button"
             onClick={() => goAuth('login')}
-            style={{
-              background: 'none',
-              border: 'none',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flex: 1,
-              height: '100%',
-              color: 'rgba(255,255,255,0.45)',
-              fontSize: '0.62rem',
-              fontWeight: 700,
-              gap: 3,
-              cursor: 'pointer',
-              transition: 'all 0.2s',
-              padding: 0,
-            }}
+            className="pwa-tab-item"
           >
-            <UserCircle2 size={18} color="rgba(255,255,255,0.45)" />
+            <UserCircle2 size={18} />
             <span>Login</span>
           </button>
         )}

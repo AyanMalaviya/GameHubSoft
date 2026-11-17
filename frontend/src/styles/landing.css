@@ -344,9 +344,83 @@
   border-top: 1px solid rgba(168,85,247,0.1);
 }
 
+.navbar-points-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(234, 179, 8, 0.12);
+  border: 1px solid rgba(234, 179, 8, 0.32);
+  color: #fbbf24;
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  box-shadow: 0 0 10px rgba(234, 179, 8, 0.12);
+}
+.navbar-points-pill:hover {
+  background: rgba(234, 179, 8, 0.22);
+  border-color: rgba(234, 179, 8, 0.55);
+}
+
+.navbar-profile-link {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.75);
+  text-decoration: none;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+.navbar-profile-link.navbar-profile-active,
+.navbar-profile-link:hover {
+  background: rgba(124, 58, 237, 0.15);
+  border-color: rgba(124, 58, 237, 0.3);
+  color: #c4b5fd;
+}
+
+.navbar-admin-badge {
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: linear-gradient(90deg, #7c3aed, #a855f7);
+  color: #fff;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
 @media (max-width: 768px) {
-  .navbar-links, .navbar-auth { display: none; }
-  .navbar-hamburger { display: flex; margin-left: auto; }
+  .navbar-links {
+    display: none !important;
+  }
+  .navbar-hamburger,
+  .mobile-drawer {
+    display: none !important;
+  }
+  .navbar-auth {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .navbar-profile-link,
+  .navbar-signout-btn,
+  .navbar-register-btn {
+    display: none !important;
+  }
+  .navbar-points-pill {
+    display: flex !important;
+    padding: 4px 10px;
+    font-size: 0.72rem;
+  }
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1243,9 +1317,54 @@
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    MOBILE & PWA BOTTOM TAB NAVIGATOR
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+.pwa-bottom-tabbar {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .pwa-bottom-tabbar {
     display: flex !important;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: calc(54px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: rgba(9, 7, 18, 0.94);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(168, 85, 247, 0.22);
+    justify-content: space-around;
+    align-items: center;
+    z-index: 1000;
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.55);
+  }
+
+  .pwa-tab-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    height: 100%;
+    color: rgba(255, 255, 255, 0.45);
+    text-decoration: none;
+    font-size: 0.62rem;
+    font-weight: 700;
+    gap: 3px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    padding: 0;
+  }
+
+  .pwa-tab-item.pwa-tab-active {
+    color: #c084fc;
+  }
+
+  .pwa-tab-item.pwa-tab-admin.pwa-tab-active {
+    color: #ec4899;
   }
 
   body {

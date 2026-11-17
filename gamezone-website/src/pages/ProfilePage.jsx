@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import {
   User, Phone, Mail, Lock, Save, Loader2, CheckCircle2,
   AlertCircle, Eye, EyeOff, ArrowLeft, ShieldCheck, Pencil,
-  CalendarClock, Gamepad2, Receipt, Inbox,
+  CalendarClock, Gamepad2, Receipt, Inbox, LogOut,
 } from 'lucide-react';
 import {
   updatePassword, reauthenticateWithCredential,
@@ -378,6 +378,7 @@ function PasswordSection({ user }) {
 export default function ProfilePage() {
   const authStoreUser = useAuthStore(s => s.user);
   const loading       = useAuthStore(s => s.loading);
+  const logout        = useAuthStore(s => s.logout);
   const navigate      = useNavigate();
 
   // User resolution: authStore -> Firebase auth.currentUser
@@ -500,7 +501,34 @@ export default function ProfilePage() {
               }}>{profile?.role === 'admin' ? '🛡 Admin' : '🎮 Member'}</span>
             </div>
           </div>
-          <Pencil size={16} color="rgba(255,255,255,.2)" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                navigate('/');
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '5px 10px',
+                borderRadius: 8,
+                background: 'rgba(239,68,68,0.1)',
+                border: '1px solid rgba(239,68,68,0.25)',
+                color: '#f87171',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                transition: 'all .2s',
+              }}
+              title="Sign out of account"
+            >
+              <LogOut size={13} />
+              <span>Sign Out</span>
+            </button>
+            <Pencil size={16} color="rgba(255,255,255,.2)" />
+          </div>
         </div>
 
         <BookingsSection uid={user?.uid} />
