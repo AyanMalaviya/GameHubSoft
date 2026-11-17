@@ -1,0 +1,128 @@
+import { ShieldCheck, ShieldAlert, LogOut, Terminal, Layers } from 'lucide-react';
+
+export default function SuperAdminNavbar({ currentUser, onLogout }) {
+  return (
+    <header
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 64,
+        background: 'rgba(10, 8, 18, 0.85)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+        borderBottom: '1px solid rgba(236, 72, 153, 0.25)',
+        zIndex: 100,
+        display: 'flex',
+        alignItems: 'center',
+        padding: '0 clamp(16px, 3vw, 32px)',
+        boxShadow: '0 4px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(236, 72, 153, 0.1)',
+      }}
+    >
+      <div style={{ maxWidth: 1280, width: '100%', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        {/* Brand */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <img
+            src="/logos/logo-nexus-hex.svg"
+            alt="GameHubSoft Logo"
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 10,
+              filter: 'drop-shadow(0 0 12px rgba(139, 92, 246, 0.6))',
+              objectFit: 'contain',
+            }}
+          />
+
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.2rem', fontWeight: 800, color: '#fff', letterSpacing: '0.04em' }}>
+                GAMEHUBSOFT
+              </span>
+              <span
+                style={{
+                  background: 'rgba(236,72,153,0.15)',
+                  border: '1px solid #ec4899',
+                  color: '#f472b6',
+                  padding: '1px 7px',
+                  borderRadius: 99,
+                  fontSize: '0.62rem',
+                  fontWeight: 800,
+                  letterSpacing: '0.08em',
+                  whiteSpace: 'nowrap',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                SUPER ADMIN
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right side status / auth */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {currentUser ? (
+            <>
+              <div
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 8,
+                  background: 'rgba(255,255,255,0.04)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 6px #22c55e' }} />
+                <span style={{ fontSize: '0.74rem', color: '#fff', fontWeight: 600 }}>
+                  Admin
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onLogout}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 8,
+                  border: '1px solid rgba(239,68,68,0.3)',
+                  background: 'rgba(239,68,68,0.12)',
+                  color: '#f87171',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <LogOut size={13} />
+                <span>Sign Out</span>
+              </button>
+            </>
+          ) : (
+            <div
+              style={{
+                padding: '4px 10px',
+                borderRadius: 6,
+                background: 'rgba(236,72,153,0.1)',
+                border: '1px solid rgba(236,72,153,0.3)',
+                color: '#f472b6',
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+              }}
+            >
+              🔒 RESTRICTED PORTAL
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

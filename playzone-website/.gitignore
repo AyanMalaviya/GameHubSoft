@@ -1,0 +1,8 @@
+node_modules
+/dist
+/dev-dist
+.vite
+.env
+.env.*
+.DS_Store
+.serviceAccountKey

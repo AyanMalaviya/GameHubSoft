@@ -16,47 +16,33 @@ const PUBLIC_NAV = [
 ];
 
 const GameZoneLogo = ({ size = 36 }) => (
-  <svg
-    width={size} height={size} viewBox="0 0 48 48"
-    fill="none" xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true" style={{ flexShrink: 0, display: 'block' }}
+  <div
+    style={{
+      position: 'relative',
+      width: size,
+      height: size,
+      borderRadius: 10,
+      overflow: 'hidden',
+      border: '1.5px solid rgba(168, 85, 247, 0.45)',
+      boxShadow: '0 0 12px rgba(124, 58, 237, 0.4)',
+      flexShrink: 0,
+      background: '#090814',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+    }}
   >
-    <defs>
-      <radialGradient id="gz-bg" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor="#1e1040" />
-        <stop offset="100%" stopColor="#0a0010" />
-      </radialGradient>
-      <linearGradient id="gz-ring" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#a855f7" />
-        <stop offset="50%" stopColor="#7c3aed" />
-        <stop offset="100%" stopColor="#c084fc" />
-      </linearGradient>
-      <linearGradient id="gz-btn" x1="14" y1="24" x2="34" y2="24" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#a855f7" />
-        <stop offset="100%" stopColor="#7c3aed" />
-      </linearGradient>
-      <filter id="gz-glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="blur" />
-        <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-      </filter>
-    </defs>
-    <circle cx="24" cy="24" r="23" fill="url(#gz-bg)" />
-    <circle cx="24" cy="24" r="22" stroke="url(#gz-ring)" strokeWidth="1.5" fill="none" />
-    <rect x="10" y="18" width="28" height="16" rx="7" fill="url(#gz-btn)" filter="url(#gz-glow)" />
-    <rect x="14" y="23" width="6" height="2" rx="1" fill="#fff" opacity="0.9" />
-    <rect x="16" y="21" width="2" height="6" rx="1" fill="#fff" opacity="0.9" />
-    <circle cx="33" cy="23" r="1.4" fill="#f9a8d4" opacity="0.95" />
-    <circle cx="36" cy="26" r="1.4" fill="#86efac" opacity="0.95" />
-    <circle cx="30" cy="26" r="1.4" fill="#fde68a" opacity="0.95" />
-    <circle cx="33" cy="29" r="1.4" fill="#93c5fd" opacity="0.95" />
-    <circle cx="24" cy="26" r="2.2" fill="#fff" opacity="0.15" />
-    <circle cx="24" cy="26" r="1.2" fill="#c4b5fd" opacity="0.9" />
-    <path d="M19 18 Q20 14 24 14 Q28 14 29 18" stroke="#a855f7" strokeWidth="1.2" fill="none" opacity="0.6" />
-    <path d="M15 31 Q17 34 20 33" stroke="#c084fc" strokeWidth="0.8" fill="none" opacity="0.5" />
-    <path d="M33 31 Q31 34 28 33" stroke="#c084fc" strokeWidth="0.8" fill="none" opacity="0.5" />
-    <circle cx="37" cy="13" r="2" fill="#a855f7" opacity="0.5" />
-    <circle cx="37" cy="13" r="1" fill="#e879f9" opacity="0.9" />
-  </svg>
+    <img
+      src="/logo.png"
+      alt="GameZone Logo"
+      style={{
+        width: '100%',
+        height: '100%',
+        objectFit: 'cover',
+        display: 'block',
+      }}
+    />
+  </div>
 );
 
 export default function Navbar() {

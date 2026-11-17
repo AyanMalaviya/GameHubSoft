@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Gradients -->
+    <linearGradient id="shieldBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f43f5e" />
+      <stop offset="40%" stop-color="#ec4899" />
+      <stop offset="70%" stop-color="#a855f7" />
+      <stop offset="100%" stop-color="#6366f1" />
+    </linearGradient>
+
+    <linearGradient id="shieldFill" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#19102b" />
+      <stop offset="100%" stop-color="#0d0818" />
+    </linearGradient>
+
+    <linearGradient id="monogramGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#ec4899" />
+    </linearGradient>
+
+    <filter id="glowShield" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Deep Background -->
+  <rect width="512" height="512" rx="64" fill="#080611" />
+
+  <!-- Background Cyber Grid Pattern Accent -->
+  <g opacity="0.08" stroke="#a855f7" stroke-width="1.5">
+    <line x1="64" y1="120" x2="448" y2="120" />
+    <line x1="64" y1="200" x2="448" y2="200" />
+    <line x1="64" y1="280" x2="448" y2="280" />
+    <line x1="64" y1="360" x2="448" y2="360" />
+    <line x1="120" y1="64" x2="120" y2="448" />
+    <line x1="200" y1="64" x2="200" y2="448" />
+    <line x1="280" y1="64" x2="280" y2="448" />
+    <line x1="360" y1="64" x2="360" y2="448" />
+  </g>
+
+  <!-- Cyber Shield Frame -->
+  <path 
+    d="M 256,65 L 390,115 C 390,240 330,335 256,375 C 182,335 122,240 122,115 Z" 
+    fill="url(#shieldFill)" 
+    stroke="url(#shieldBorder)" 
+    stroke-width="7" 
+    stroke-linejoin="round"
+    filter="url(#glowShield)"
+  />
+
+  <!-- Inset Shield Highlight -->
+  <path 
+    d="M 256,85 L 370,128 C 370,230 320,312 256,350 C 192,312 142,230 142,128 Z" 
+    fill="none" 
+    stroke="#ec4899" 
+    stroke-width="2" 
+    stroke-dasharray="8 6"
+    opacity="0.5"
+  />
+
+  <!-- Stylized G + Controller Monogram -->
+  <!-- Outer G loop embracing a gaming trigger -->
+  <g transform="translate(0, 15)">
+    <!-- G / Pad Arc -->
+    <path 
+      d="M 315,175 C 300,150 270,140 240,145 C 200,152 175,185 175,225 C 175,268 205,300 250,300 C 295,300 320,270 320,235 L 250,235" 
+      fill="none" 
+      stroke="url(#monogramGrad)" 
+      stroke-width="18" 
+      stroke-linecap="round" 
+      stroke-linejoin="round"
+      filter="url(#glowShield)"
+    />
+
+    <!-- Diamond Controller Power Cross -->
+    <polygon points="250,205 257,215 250,225 243,215" fill="#38bdf8" />
+    <circle cx="215" cy="200" r="5" fill="#f43f5e" />
+    <circle cx="285" cy="200" r="5" fill="#a855f7" />
+  </g>
+
+  <!-- Top Shield Emblem Crown -->
+  <polygon points="256,52 264,68 248,68" fill="#f43f5e" filter="url(#glowShield)" />
+
+  <!-- Typography -->
+  <text 
+    x="256" 
+    y="432" 
+    text-anchor="middle" 
+    font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" 
+    font-weight="900" 
+    font-size="34" 
+    letter-spacing="5" 
+    fill="#ffffff"
+  >
+    GAMEHUB<tspan fill="#ec4899">SOFT</tspan>
+  </text>
+
+  <text 
+    x="256" 
+    y="460" 
+    text-anchor="middle" 
+    font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" 
+    font-weight="600" 
+    font-size="12" 
+    letter-spacing="6" 
+    fill="#94a3b8"
+  >
+    ESPORTS &amp; ARENA CLOUD
+  </text>
+</svg>
