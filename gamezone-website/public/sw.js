@@ -32,12 +32,10 @@ const ASSET_ORIGINS = [
 
 // ─── Install: pre-cache the shell ─────────────────────────────────────────────
 self.addEventListener('install', event => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(cache => cache.addAll(SHELL_URLS))
-      .then(() => {
-        // Don't skipWaiting here — let the React app prompt the user
-      })
   );
 });
 
