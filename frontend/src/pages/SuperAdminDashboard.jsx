@@ -1043,7 +1043,7 @@ export default function SuperAdminDashboard() {
                       {t.name} ({t.slug})
                     </option>
                   ))}
-                  {tenants.length === 0 && <option value="gamezone">GameZone Lounge</option>}
+                  {tenants.length === 0 && <option value="gamezone">GameZone</option>}
                 </select>
               </div>
             </div>

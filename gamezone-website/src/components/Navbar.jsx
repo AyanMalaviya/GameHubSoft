@@ -155,80 +155,82 @@ export default function Navbar() {
               </span>
             </Link>
 
-            {/* Client Demo Persona Switcher */}
-            <div ref={venueRef} style={{ position: 'relative' }}>
-              <button
-                type="button"
-                onClick={() => setVenueMenuOpen(!venueMenuOpen)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  padding: '3px 8px',
-                  borderRadius: 20,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  color: clientConfig.accentColor || '#c084fc',
-                  fontSize: '0.68rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-                title="Switch Demo Client Venue"
-              >
-                <span>{clientConfig.icon}</span>
-                <span className="hidden sm:inline">{clientConfig.shortName}</span>
-                <ChevronDown size={11} />
-              </button>
+            {/* Super Admin Venue Switcher (strictly hidden from public & unauthenticated visitors) */}
+            {roleInfo.isSuperAdmin && (
+              <div ref={venueRef} style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  onClick={() => setVenueMenuOpen(!venueMenuOpen)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '3px 8px',
+                    borderRadius: 20,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    color: clientConfig.accentColor || '#c084fc',
+                    fontSize: '0.68rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                  title="Switch Demo Client Venue"
+                >
+                  <span>{clientConfig.icon}</span>
+                  <span className="hidden sm:inline">{clientConfig.shortName}</span>
+                  <ChevronDown size={11} />
+                </button>
 
-              {venueMenuOpen && (
-                <div style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 8px)',
-                  left: 0,
-                  minWidth: 210,
-                  background: '#13111c',
-                  border: '1px solid rgba(255,255,255,0.15)',
-                  borderRadius: 10,
-                  padding: '6px 0',
-                  zIndex: 9999,
-                  boxShadow: '0 8px 24px rgba(0,0,0,0.7)',
-                }}>
-                  <div style={{ padding: '6px 12px 6px', fontSize: '0.62rem', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.08em', textTransform: 'uppercase', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                    Active Venue Website
+                {venueMenuOpen && (
+                  <div style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 8px)',
+                    left: 0,
+                    minWidth: 210,
+                    background: '#13111c',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    borderRadius: 10,
+                    padding: '6px 0',
+                    zIndex: 9999,
+                    boxShadow: '0 8px 24px rgba(0,0,0,0.7)',
+                  }}>
+                    <div style={{ padding: '6px 12px 6px', fontSize: '0.62rem', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.08em', textTransform: 'uppercase', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                      Active Venue Website
+                    </div>
+                    {VENUE_PRESETS.filter(p => !roleInfo.isClientAdmin || roleInfo.isSuperAdmin || p.slug === roleInfo.allowedTenant).map((p) => (
+                      <button
+                        key={p.slug}
+                        type="button"
+                        onClick={() => {
+                          setVenueMenuOpen(false);
+                          switchVenue(p.slug);
+                        }}
+                        style={{
+                          width: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '8px 12px',
+                          border: 'none',
+                          background: p.slug === clientConfig.tenantId ? 'rgba(124,58,237,0.2)' : 'transparent',
+                          color: p.slug === clientConfig.tenantId ? '#c084fc' : '#fff',
+                          fontSize: '0.74rem',
+                          fontWeight: p.slug === clientConfig.tenantId ? 700 : 500,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <span style={{ fontSize: '1rem' }}>{p.icon}</span>
+                        <div>
+                          <div style={{ lineHeight: 1.2 }}>{p.name}</div>
+                          <div style={{ fontSize: '0.6rem', color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>{p.city}</div>
+                        </div>
+                      </button>
+                    ))}
                   </div>
-                  {VENUE_PRESETS.filter(p => !roleInfo.isClientAdmin || roleInfo.isSuperAdmin || p.slug === roleInfo.allowedTenant).map((p) => (
-                    <button
-                      key={p.slug}
-                      type="button"
-                      onClick={() => {
-                        setVenueMenuOpen(false);
-                        switchVenue(p.slug);
-                      }}
-                      style={{
-                        width: '100%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '8px 12px',
-                        border: 'none',
-                        background: p.slug === clientConfig.tenantId ? 'rgba(124,58,237,0.2)' : 'transparent',
-                        color: p.slug === clientConfig.tenantId ? '#c084fc' : '#fff',
-                        fontSize: '0.74rem',
-                        fontWeight: p.slug === clientConfig.tenantId ? 700 : 500,
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                      }}
-                    >
-                      <span style={{ fontSize: '1rem' }}>{p.icon}</span>
-                      <div>
-                        <div style={{ lineHeight: 1.2 }}>{p.name}</div>
-                        <div style={{ fontSize: '0.6rem', color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>{p.city}</div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
           </div>
 
           <nav className="navbar-links" aria-label="Primary navigation">
