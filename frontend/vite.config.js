@@ -9,7 +9,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',   // SW updates silently in background
-      includeAssets: ['icons/*.png', 'screenshot-wide.png'],
+      includeAssets: ['icons/*.png', 'logos/*.svg', 'screenshot-wide.png'],
       manifest: false,              // we use our own /public/manifest.json
       workbox: {
         // Cache the app shell + all static assets

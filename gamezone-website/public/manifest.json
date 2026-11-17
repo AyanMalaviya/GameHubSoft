@@ -1,12 +1,12 @@
 {
-  "name": "GameZone",
+  "name": "GameZone — Elite Gaming Arena",
   "short_name": "GameZone",
-  "description": "Premium PS5 gaming arena — real-time seat booking",
+  "description": "Real-time gaming station reservations, player passes & loyalty wallet",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#410075",
-  "theme_color": "#410075",
+  "background_color": "#0e0918",
+  "theme_color": "#7c3aed",
   "scope": "/",
   "prefer_related_applications": false,
   "icons": [

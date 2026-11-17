@@ -74,33 +74,33 @@ export default function InstallPrompt() {
       {showInstall && (
         <div style={{
           pointerEvents: 'all',
-          background: 'linear-gradient(135deg, #0f0f1a 0%, #1a0f2e 100%)',
-          border: '1px solid rgba(124,58,237,0.4)',
+          background: 'linear-gradient(135deg, #090814 0%, #160d26 100%)',
+          border: '1px solid rgba(236,72,153,0.35)',
           borderRadius: 14,
           padding: '14px 16px',
           display: 'flex',
           alignItems: 'center',
           gap: 12,
-          boxShadow: '0 8px 40px rgba(0,0,0,0.7), 0 0 0 1px rgba(124,58,237,0.1)',
+          boxShadow: '0 8px 40px rgba(0,0,0,0.8), 0 0 20px rgba(236,72,153,0.15)',
           animation: 'pwa-slide-up 0.35s cubic-bezier(0.34,1.56,0.64,1) both',
         }}>
           <img
-            src="/icons/icon-128.png"
-            alt="GameZone"
-            style={{ width: 42, height: 42, flexShrink: 0 }}
+            src="/logos/logo-nexus-hex.svg"
+            alt="GameHubSoft"
+            style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 10 }}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#fff' }}>Install GameZone</div>
-            <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)', marginTop: 1 }}>Add to home screen for quick access</div>
+            <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#fff' }}>Install GameHubSoft</div>
+            <div style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.5)', marginTop: 1 }}>Super Admin Control Tower app</div>
           </div>
           <button
             onClick={installApp}
             style={{
               padding: '8px 14px', borderRadius: 8, border: 'none', flexShrink: 0,
-              background: 'linear-gradient(135deg,#7c3aed,#a855f7)',
+              background: 'linear-gradient(135deg, #db2777 0%, #a855f7 100%)',
               color: '#fff', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: 6,
-              boxShadow: '0 2px 12px rgba(124,58,237,0.4)',
+              boxShadow: '0 2px 14px rgba(236,72,153,0.4)',
             }}
           >
             <Download size={13} /> Install

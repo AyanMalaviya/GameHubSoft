@@ -1,15 +1,16 @@
 {
-  "name": "GameZone",
-  "short_name": "GameZone",
-  "description": "Premium PS5 gaming arena — real-time seat booking",
+  "name": "GameHubSoft — Platform Super Admin",
+  "short_name": "GameHubSoft",
+  "description": "Enterprise Multi-Tenant Gaming Center Management & Cloud Control Tower",
   "start_url": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#410075",
-  "theme_color": "#410075",
+  "orientation": "any",
+  "background_color": "#090814",
+  "theme_color": "#090814",
   "scope": "/",
   "prefer_related_applications": false,
   "icons": [
+    { "src": "/logos/logo-nexus-hex.svg",     "sizes": "any",     "type": "image/svg+xml", "purpose": "any" },
     { "src": "/icons/icon-16.png",            "sizes": "16x16",   "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-32.png",            "sizes": "32x32",   "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-48.png",            "sizes": "48x48",   "type": "image/png", "purpose": "any" },
@@ -24,14 +25,5 @@
     { "src": "/icons/icon-512.png",           "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-192-maskable.png",  "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
     { "src": "/icons/icon-512-maskable.png",  "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ],
-  "screenshots": [
-    {
-      "src": "/screenshot-wide.png",
-      "sizes": "1280x720",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "GameZone station booking"
-    }
   ]
 }
