@@ -44,7 +44,7 @@ export default function CompleteProfileModal({ open, onClose, onSaved, mode = 'p
   const validate = (v) => {
     if (!v.trim()) return 'Phone number is required to book a station.';
     const n = normalizePhone(v.trim());
-    if (!PH_RE.test(n)) return 'Enter a valid 10-digit Indian mobile number (e.g. 98765 43210).';
+    if (!PH_RE.test(n)) return 'Enter a valid 10-digit Indian mobile number.';
     return '';
   };
 
@@ -166,7 +166,7 @@ export default function CompleteProfileModal({ open, onClose, onSaved, mode = 'p
                 <div style={{ position:'relative', display:'flex', alignItems:'center' }}>
                   <Phone size={14} style={{ position:'absolute', left:12, color:'rgba(255,255,255,.3)', pointerEvents:'none' }} />
                   <input
-                    id="cpm-phone" type="tel" placeholder="+91 98765 43210"
+                    id="cpm-phone" type="tel" placeholder="+91 98765 00000"
                     value={phone}
                     onChange={e => { setPhone(e.target.value); setError(''); }}
                     autoComplete="tel"

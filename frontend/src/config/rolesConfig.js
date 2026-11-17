@@ -5,7 +5,7 @@ import { doc, getDoc, collection, getDocs } from 'firebase/firestore';
  * rolesConfig.js — Role-Based Access Control (RBAC) & Multi-Tenant Venue Ownership
  *
  * Roles:
- * - super_admin: Platform owner (e.g. ayanmalaviya111@gmail.com) with full access across all venues.
+ * - super_admin: Platform owner with full access across all venues.
  * - client_admin: Venue owner restricted to their own venue.
  * - member: Player/Customer with booking & wallet access.
  */

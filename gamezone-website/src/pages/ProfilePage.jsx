@@ -259,7 +259,7 @@ function ProfileSection({ user, profile, onRefresh }) {
         <Field
           label="Phone Number (Optional)"
           icon={Phone} hint="Indian mobile (+91) (Optional)">
-          <input type="tel" placeholder="+91 98765 43210 (optional)" value={phone} onChange={e => setPhone2(e.target.value)}
+          <input type="tel" placeholder="Enter 10-digit phone (optional)" value={phone} onChange={e => setPhone2(e.target.value)}
             style={inputStyle(true, false)}
             onFocus={e => { e.target.style.borderColor = 'rgba(168,85,247,.55)'; e.target.style.boxShadow = '0 0 0 3px rgba(168,85,247,.12)'; }}
             onBlur={e => { e.target.style.borderColor = 'rgba(255,255,255,.1)'; e.target.style.boxShadow = 'none'; }} />

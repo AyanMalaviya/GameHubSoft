@@ -286,7 +286,7 @@ export default function AuthPage() {
                   <div className="auth-input-wrap">
                     <Phone size={15} className="auth-input-icon" />
                     <input
-                      id="auth-phone" type="tel" placeholder="98765 43210 (add later from profile)"
+                      id="auth-phone" type="tel" placeholder="Phone number (add later from profile)"
                       value={phone}
                       onChange={e => { setPhone(e.target.value); setError(''); }}
                       autoComplete="tel"

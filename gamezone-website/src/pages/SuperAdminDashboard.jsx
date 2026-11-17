@@ -127,7 +127,7 @@ export default function SuperAdminDashboard() {
           localStorage.removeItem('ghs_superadmin_user');
           setCurrentUser(null);
           setAccessDeniedError(
-            `Access Denied: Account '${email}' does not have Super Admin rights. Only Platform Super Admin (ayanmalaviya111@gmail.com) can enter this console.`
+            `Access Denied: Account '${email}' does not have Super Admin rights. Only designated Platform Super Admins can access this console.`
           );
         }
       } else {
@@ -446,7 +446,7 @@ export default function SuperAdminDashboard() {
         date: slotDate,
         slot,
         reason: blockReason || 'Routine Maintenance',
-        adminEmail: currentUser?.email || 'ayanmalaviya111@gmail.com',
+        adminEmail: currentUser?.email || 'superadmin@platform.internal',
       });
       const res = await getStationSlots(slotStation.id, slotDate);
       setStationSlots(res.slots || []);
@@ -800,7 +800,7 @@ export default function SuperAdminDashboard() {
                   <input
                     type="email"
                     required
-                    placeholder="e.g. admin@venue.com"
+                    placeholder="admin@example.com"
                     value={newAdminEmail}
                     onChange={(e) => setNewAdminEmail(e.target.value)}
                     style={{
@@ -823,7 +823,7 @@ export default function SuperAdminDashboard() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Mitesh Pujara"
+                    placeholder="Full Name"
                     value={newAdminName}
                     onChange={(e) => setNewAdminName(e.target.value)}
                     style={{
@@ -897,7 +897,7 @@ export default function SuperAdminDashboard() {
                         {newAdminTenant === '__custom__' && (
                           <input
                             type="text"
-                            placeholder="Type venue slug (e.g. gamezone)"
+                            placeholder="Type venue slug (e.g. arena-1)"
                             value={customTenantSlug}
                             onChange={(e) => setCustomTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ''))}
                             style={{
@@ -918,7 +918,7 @@ export default function SuperAdminDashboard() {
                       <div>
                         <input
                           type="text"
-                          placeholder="Type venue slug (e.g. gamezone)"
+                          placeholder="Type venue slug (e.g. arena-1)"
                           value={customTenantSlug}
                           onChange={(e) => {
                             setCustomTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ''));
@@ -1138,7 +1138,7 @@ export default function SuperAdminDashboard() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. apex-racing"
+                    placeholder="venue-slug"
                     value={newTenantSlug}
                     onChange={(e) => setNewTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                     style={{
@@ -1162,7 +1162,7 @@ export default function SuperAdminDashboard() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Apex Racing Simulators"
+                    placeholder="Venue Display Name"
                     value={newTenantName}
                     onChange={(e) => setNewTenantName(e.target.value)}
                     style={{
@@ -1185,7 +1185,7 @@ export default function SuperAdminDashboard() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. apexsims.com"
+                    placeholder="venue.example.com"
                     value={newTenantDomain}
                     onChange={(e) => setNewTenantDomain(e.target.value)}
                     style={{
@@ -1208,7 +1208,7 @@ export default function SuperAdminDashboard() {
                   </label>
                   <input
                     type="email"
-                    placeholder="e.g. admin@venue.com"
+                    placeholder="owner@example.com"
                     value={newTenantOwner}
                     onChange={(e) => setNewTenantOwner(e.target.value)}
                     style={{
@@ -1833,7 +1833,7 @@ export default function SuperAdminDashboard() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. gamezoneayan.vercel.app"
+                    placeholder="customdomain.com"
                     value={editTenantDomain}
                     onChange={(e) => setEditTenantDomain(e.target.value)}
                     style={{
@@ -1856,7 +1856,7 @@ export default function SuperAdminDashboard() {
                   </label>
                   <input
                     type="email"
-                    placeholder="e.g. owner@venue.com"
+                    placeholder="owner@example.com"
                     value={editTenantOwner}
                     onChange={(e) => setEditTenantOwner(e.target.value)}
                     style={{

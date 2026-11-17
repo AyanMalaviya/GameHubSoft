@@ -41,7 +41,7 @@ export default function PhoneModal({ uid, onClose, onSuccess }) {
             </label>
             <input
               type="tel"
-              placeholder="98765 43210"
+              placeholder="Enter 10-digit mobile number"
               value={phone}
               onChange={(e) => {
                 setPhone(e.target.value);

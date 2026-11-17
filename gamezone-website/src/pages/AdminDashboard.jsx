@@ -24,7 +24,7 @@ import {
 } from '../lib/api';
 import DigitalPassModal from '../components/DigitalPassModal';
 import Navbar from '../components/Navbar';
-import { getUserRole, registerDynamicAdmin, resolveUserRole } from '../config/rolesConfig';
+import { getUserRole, registerDynamicAdmin, resolveUserRole, SUPER_ADMIN_EMAILS } from '../config/rolesConfig';
 import '../styles/admin.css';
 
 const GoogleIcon = () => (
@@ -1680,7 +1680,7 @@ const AdminsPanel = () => {
               <input
                 type="email"
                 required
-                placeholder="e.g. admin@venue.com"
+                placeholder="admin@example.com"
                 value={newEmail}
                 onChange={e => setNewEmail(e.target.value)}
                 style={inputStyle}
@@ -1693,7 +1693,7 @@ const AdminsPanel = () => {
               </label>
               <input
                 type="text"
-                placeholder="e.g. Mitesh Pujara"
+                placeholder="Full Name"
                 value={newName}
                 onChange={e => setNewName(e.target.value)}
                 style={inputStyle}
@@ -1737,7 +1737,7 @@ const AdminsPanel = () => {
                     {newTenantSlug === '__custom__' && (
                       <input
                         type="text"
-                        placeholder="Type venue slug (e.g. gamezone)"
+                        placeholder="Type venue slug (e.g. arena-1)"
                         value={customTenantSlug}
                         onChange={e => setCustomTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ''))}
                         style={{ ...inputStyle, border: '1px solid #7c3aed' }}
@@ -1748,7 +1748,7 @@ const AdminsPanel = () => {
                   <div>
                     <input
                       type="text"
-                      placeholder="Type venue slug (e.g. gamezone)"
+                      placeholder="Type venue slug (e.g. arena-1)"
                       value={customTenantSlug}
                       onChange={e => {
                         setCustomTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ''));
@@ -1900,7 +1900,7 @@ const AdminsPanel = () => {
                         >
                           <Edit3 size={11} /> Edit
                         </button>
-                        {a.email !== 'ayanmalaviya111@gmail.com' && (
+                        {!SUPER_ADMIN_EMAILS.includes(a.email) && a.role !== 'super_admin' && (
                           <button
                             onClick={() => handleRevoke(a.id, a.email)}
                             style={{
@@ -1980,7 +1980,7 @@ const AdminsPanel = () => {
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  placeholder="e.g. John Doe"
+                  placeholder="Full Name"
                   style={{
                     width: '100%',
                     padding: '9px 12px',
@@ -2046,7 +2046,7 @@ const AdminsPanel = () => {
                   {(editTenantSlug === '__custom__' || !tenants.some(t => t.slug === editTenantSlug)) && (
                     <input
                       type="text"
-                      placeholder="Enter custom venue slug (e.g. gamezone)"
+                      placeholder="Enter custom venue slug (e.g. arena-1)"
                       value={editCustomSlug}
                       onChange={(e) => setEditCustomSlug(e.target.value)}
                       style={{
@@ -2416,7 +2416,7 @@ const TenantsPanel = () => {
               <input
                 type="text"
                 required
-                placeholder="e.g. Apex Racing Simulators"
+                placeholder="Venue Display Name"
                 value={newName}
                 onChange={e => {
                   setNewName(e.target.value);
@@ -2445,7 +2445,7 @@ const TenantsPanel = () => {
               <input
                 type="text"
                 required
-                placeholder="e.g. apex-sims"
+                placeholder="venue-slug"
                 value={newSlug}
                 onChange={e => setNewSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
                 style={{
@@ -2469,7 +2469,7 @@ const TenantsPanel = () => {
               </label>
               <input
                 type="text"
-                placeholder="e.g. apexsims.com or gamezone.myarcade.in"
+                placeholder="venue.example.com"
                 value={newDomain}
                 onChange={e => setNewDomain(e.target.value)}
                 style={inputStyle}
@@ -2482,7 +2482,7 @@ const TenantsPanel = () => {
               </label>
               <input
                 type="email"
-                placeholder="e.g. admin@venue.com"
+                placeholder="owner@example.com"
                 value={newOwner}
                 onChange={e => setNewOwner(e.target.value)}
                 style={inputStyle}
@@ -2724,7 +2724,7 @@ const TenantsPanel = () => {
                   required
                   value={editTenantName}
                   onChange={(e) => setEditTenantName(e.target.value)}
-                  placeholder="e.g. GameZone Indore"
+                  placeholder="Venue Display Name"
                   style={{
                     width: '100%',
                     padding: '9px 12px',
@@ -2746,7 +2746,7 @@ const TenantsPanel = () => {
                   type="text"
                   value={editTenantDomain}
                   onChange={(e) => setEditTenantDomain(e.target.value)}
-                  placeholder="e.g. gamezoneayan.vercel.app or gamezone.in"
+                  placeholder="customdomain.com"
                   style={{
                     width: '100%',
                     padding: '9px 12px',
@@ -2768,7 +2768,7 @@ const TenantsPanel = () => {
                   type="email"
                   value={editTenantOwner}
                   onChange={(e) => setEditTenantOwner(e.target.value)}
-                  placeholder="e.g. ayanmalaviya10@gmail.com"
+                  placeholder="owner@example.com"
                   style={{
                     width: '100%',
                     padding: '9px 12px',

@@ -726,7 +726,7 @@ export default function StationLayout() {
                 <CheckCircle2 size={48} color="#22c55e" style={{ margin: '0 auto 12px' }} />
                 <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>Request Dispatched!</div>
                 <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.6)', marginTop: 6 }}>
-                  Our lead developer (ayanmalaviya111@gmail.com) has received your venue specifications.
+                  Our lead development team has received your venue specifications.
                 </div>
               </div>
             ) : (

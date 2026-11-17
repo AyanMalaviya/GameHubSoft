@@ -840,7 +840,7 @@ export default function ClientVenuePortal() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. PS5 Pro Arena 1"
+                    placeholder="Station Name"
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
                     style={{
@@ -1549,7 +1549,7 @@ export default function ClientVenuePortal() {
                   <input
                     type="email"
                     required
-                    placeholder="e.g. ayanmalaviya10@gmail.com"
+                    placeholder="customer@example.com"
                     value={creditEmail}
                     onChange={(e) => setCreditEmail(e.target.value)}
                     style={{
@@ -1864,7 +1864,7 @@ export default function ClientVenuePortal() {
                   <CheckCircle2 size={36} color="#22c55e" style={{ margin: '0 auto 10px' }} />
                   <div style={{ fontSize: '0.96rem', fontWeight: 700, color: '#fff' }}>Request Dispatched!</div>
                   <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>
-                    Platform Developer (ayanmalaviya111@gmail.com) has received your custom layout inquiry.
+                    Platform Developer has received your custom layout inquiry.
                   </div>
                 </div>
               ) : (
@@ -2021,7 +2021,7 @@ export default function ClientVenuePortal() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Rahul Sharma (or leave blank for Walk-in)"
+                    placeholder="Player Name (or leave blank for Walk-in)"
                     value={busyCustomerName}
                     onChange={(e) => setBusyCustomerName(e.target.value)}
                     style={{
@@ -2044,7 +2044,7 @@ export default function ClientVenuePortal() {
                   </label>
                   <input
                     type="tel"
-                    placeholder="e.g. +91 98765 43210"
+                    placeholder="+91 98765 00000"
                     value={busyCustomerPhone}
                     onChange={(e) => setBusyCustomerPhone(e.target.value)}
                     style={{
