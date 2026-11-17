@@ -1621,7 +1621,7 @@ const AdminsPanel = () => {
               <input
                 type="email"
                 required
-                placeholder="e.g. miteshpujara04@gmail.com"
+                placeholder="e.g. admin@venue.com"
                 value={newEmail}
                 onChange={e => setNewEmail(e.target.value)}
                 style={inputStyle}
@@ -2156,7 +2156,7 @@ const TenantsPanel = () => {
               </label>
               <input
                 type="email"
-                placeholder="e.g. miteshpujara04@gmail.com"
+                placeholder="e.g. admin@venue.com"
                 value={newOwner}
                 onChange={e => setNewOwner(e.target.value)}
                 style={inputStyle}

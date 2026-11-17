@@ -53,7 +53,7 @@ export default function SuperAdminDashboard() {
   const [adminsList, setAdminsList] = useState([]);
   const [bookingsList, setBookingsList] = useState([]);
   const [stationsList, setStationsList] = useState([]);
-  const [selectedTenantSlug, setSelectedTenantSlug] = useState('gamezone');
+  const [selectedTenantSlug, setSelectedTenantSlug] = useState('');
   const [loadingData, setLoadingData] = useState(false);
   const [actionSuccess, setActionSuccess] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -62,7 +62,8 @@ export default function SuperAdminDashboard() {
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminName, setNewAdminName] = useState('');
   const [newAdminRole, setNewAdminRole] = useState('client_admin');
-  const [newAdminTenant, setNewAdminTenant] = useState('gamezone');
+  const [newAdminTenant, setNewAdminTenant] = useState('');
+  const [customTenantSlug, setCustomTenantSlug] = useState('');
   const [creatingAdmin, setCreatingAdmin] = useState(false);
 
   // Tenant onboarding form
@@ -115,10 +116,15 @@ export default function SuperAdminDashboard() {
         getAllBookings().catch(() => []),
         getStations().catch(() => ({ stations: [] })),
       ]);
-      setTenants(Array.isArray(tList) ? tList : []);
+      const tData = Array.isArray(tList) ? tList : [];
+      setTenants(tData);
       setAdminsList(Array.isArray(aList) ? aList : []);
       setBookingsList(Array.isArray(bList) ? bList : []);
       setStationsList(Array.isArray(sList?.stations) ? sList.stations : Array.isArray(sList) ? sList : []);
+      if (tData.length > 0) {
+        setSelectedTenantSlug(prev => prev || tData[0].slug);
+        setNewAdminTenant(prev => prev || tData[0].slug);
+      }
     } catch (err) {
       setActionError(err.message || 'Failed to load platform data');
     } finally {
@@ -166,6 +172,16 @@ export default function SuperAdminDashboard() {
   const handleCreateAdmin = async (e) => {
     e.preventDefault();
     if (!newAdminEmail.trim()) return;
+
+    let assignedSlug = undefined;
+    if (newAdminRole === 'client_admin') {
+      assignedSlug = (newAdminTenant === '__custom__' ? customTenantSlug : newAdminTenant).trim().toLowerCase();
+      if (!assignedSlug) {
+        setActionError('Please specify an assigned venue slug for this venue admin.');
+        return;
+      }
+    }
+
     setCreatingAdmin(true);
     setActionError(null);
     setActionSuccess(null);
@@ -174,11 +190,12 @@ export default function SuperAdminDashboard() {
         email: newAdminEmail.trim().toLowerCase(),
         name: newAdminName.trim() || undefined,
         role: newAdminRole,
-        tenantSlug: newAdminRole === 'client_admin' ? newAdminTenant : undefined,
+        tenantSlug: assignedSlug,
       });
-      setActionSuccess(`Successfully granted ${newAdminRole === 'super_admin' ? 'Super Admin' : `Admin for ${newAdminTenant}`} to ${newAdminEmail}`);
+      setActionSuccess(`Successfully granted ${newAdminRole === 'super_admin' ? 'Super Admin' : `Admin for ${assignedSlug}`} to ${newAdminEmail}`);
       setNewAdminEmail('');
       setNewAdminName('');
+      setCustomTenantSlug('');
       await loadPlatformData();
     } catch (err) {
       setActionError(err.message || 'Failed to create admin');
@@ -620,7 +637,7 @@ export default function SuperAdminDashboard() {
                   <input
                     type="email"
                     required
-                    placeholder="e.g. miteshpujara04@gmail.com"
+                    placeholder="e.g. admin@venue.com"
                     value={newAdminEmail}
                     onChange={(e) => setNewAdminEmail(e.target.value)}
                     style={{
@@ -689,33 +706,78 @@ export default function SuperAdminDashboard() {
                     <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
                       ASSIGNED VENUE *
                     </label>
-                    <select
-                      value={newAdminTenant}
-                      onChange={(e) => setNewAdminTenant(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '10px 12px',
-                        borderRadius: 8,
-                        background: '#151324',
-                        border: '1px solid rgba(255,255,255,0.15)',
-                        color: '#fff',
-                        fontSize: '0.85rem',
-                        outline: 'none',
-                        boxSizing: 'border-box',
-                      }}
-                    >
-                      {tenants.map((t) => (
-                        <option key={t.id || t.slug} value={t.slug}>
-                          {t.name} ({t.slug})
-                        </option>
-                      ))}
-                      {tenants.length === 0 && (
-                        <>
-                          <option value="gamingworld">Gaming World (gamingworld)</option>
-                          <option value="gamezone">GameZone (gamezone)</option>
-                        </>
-                      )}
-                    </select>
+                    {tenants.length > 0 ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <select
+                          value={newAdminTenant}
+                          onChange={(e) => setNewAdminTenant(e.target.value)}
+                          style={{
+                            width: '100%',
+                            padding: '10px 12px',
+                            borderRadius: 8,
+                            background: '#151324',
+                            border: '1px solid rgba(255,255,255,0.15)',
+                            color: '#fff',
+                            fontSize: '0.85rem',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                          }}
+                        >
+                          <option value="">-- Select Created Venue --</option>
+                          {tenants.map((t) => (
+                            <option key={t.id || t.slug} value={t.slug}>
+                              {t.name} ({t.slug})
+                            </option>
+                          ))}
+                          <option value="__custom__">+ Enter Custom Venue Slug...</option>
+                        </select>
+                        {newAdminTenant === '__custom__' && (
+                          <input
+                            type="text"
+                            placeholder="Type venue slug (e.g. gamezone)"
+                            value={customTenantSlug}
+                            onChange={(e) => setCustomTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ''))}
+                            style={{
+                              width: '100%',
+                              padding: '10px 12px',
+                              borderRadius: 8,
+                              background: '#151324',
+                              border: '1px solid #7c3aed',
+                              color: '#fff',
+                              fontSize: '0.85rem',
+                              outline: 'none',
+                              boxSizing: 'border-box',
+                            }}
+                          />
+                        )}
+                      </div>
+                    ) : (
+                      <div>
+                        <input
+                          type="text"
+                          placeholder="Type venue slug (e.g. gamezone)"
+                          value={customTenantSlug}
+                          onChange={(e) => {
+                            setCustomTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ''));
+                            setNewAdminTenant('__custom__');
+                          }}
+                          style={{
+                            width: '100%',
+                            padding: '10px 12px',
+                            borderRadius: 8,
+                            background: '#151324',
+                            border: '1px solid rgba(255,255,255,0.15)',
+                            color: '#fff',
+                            fontSize: '0.85rem',
+                            outline: 'none',
+                            boxSizing: 'border-box',
+                          }}
+                        />
+                        <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.4)', marginTop: 5 }}>
+                          No venues created yet. Type any venue slug here, or create a venue in the "Platform Venues" tab.
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -936,7 +998,7 @@ export default function SuperAdminDashboard() {
                   </label>
                   <input
                     type="email"
-                    placeholder="e.g. miteshpujara04@gmail.com"
+                    placeholder="e.g. admin@venue.com"
                     value={newTenantOwner}
                     onChange={(e) => setNewTenantOwner(e.target.value)}
                     style={{
@@ -1053,7 +1115,7 @@ export default function SuperAdminDashboard() {
                       {t.name} ({t.slug})
                     </option>
                   ))}
-                  {tenants.length === 0 && <option value="gamezone">GameZone</option>}
+                  {tenants.length === 0 && <option value="" disabled>No venues created yet</option>}
                 </select>
               </div>
             </div>

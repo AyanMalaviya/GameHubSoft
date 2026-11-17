@@ -1,36 +1,10 @@
 /**
-/**
  * clientConfig.js — Central Multi-Tenant Client Venue Configuration
  *
- * Configures the live production venues:
- * 1. GameZone (gamezoneayan.vercel.app)
- * 2. Gaming World (localhost / gamingworld.com)
+ * Configures platform dynamic multi-tenant venue routing and storage.
  */
 
-export const VENUE_PRESETS = [
-  {
-    slug: 'gamezone',
-    name: 'GameZone',
-    shortName: 'GameZone',
-    tagline: 'Elite Esports & Console Gaming Lounge',
-    accent: '#7c3aed',
-    icon: '🎮',
-    city: 'Mumbai · Vercel Production',
-    domain: 'gamezoneayan.vercel.app',
-    ownerEmail: 'ayanmalaviya111@gmail.com',
-  },
-  {
-    slug: 'gamingworld',
-    name: 'Gaming World',
-    shortName: 'Gaming World',
-    tagline: 'Next-Gen PC Esports, Simulators & VR Arena',
-    accent: '#0284c7',
-    icon: '⚡',
-    city: 'Pune · Localhost Arena',
-    domain: 'localhost',
-    ownerEmail: 'miteshpujara04@gmail.com',
-  },
-];
+export const VENUE_PRESETS = [];
 
 export function getStoredVenueSlug() {
   if (typeof window !== 'undefined') {
@@ -38,36 +12,17 @@ export function getStoredVenueSlug() {
     const urlParams = new URLSearchParams(window.location.search);
     const param = urlParams.get('venue') || urlParams.get('tenant');
     if (param) {
-      const match = VENUE_PRESETS.find(p => p.slug === param.toLowerCase().trim());
-      if (match) {
-        localStorage.setItem('ghs_active_venue_slug', match.slug);
-        return match.slug;
-      }
+      const slug = param.toLowerCase().trim();
+      localStorage.setItem('ghs_active_venue_slug', slug);
+      return slug;
     }
 
-    // 2. Check Hostname / Domain detection
-    const hostname = window.location.hostname.toLowerCase();
-    if (hostname.includes('vercel.app') || hostname.includes('gamezoneayan')) {
-      return 'gamezone';
-    }
-
-    // 3. Localhost check
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      const saved = localStorage.getItem('ghs_active_venue_slug');
-      if (saved && VENUE_PRESETS.some(p => p.slug === saved)) {
-        return saved;
-      }
-      return 'gamingworld'; // Default for localhost development
-    }
-
-    // 4. Default localStorage or fallback
+    // 2. Check localStorage
     const saved = localStorage.getItem('ghs_active_venue_slug');
-    if (saved && VENUE_PRESETS.some(p => p.slug === saved)) {
-      return saved;
-    }
+    if (saved) return saved;
   }
 
-  return import.meta.env.VITE_TENANT_ID ?? 'gamingworld';
+  return import.meta.env.VITE_TENANT_ID ?? '';
 }
 
 export function switchVenue(slug) {

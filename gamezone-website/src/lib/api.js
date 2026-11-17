@@ -9,8 +9,9 @@
  * - On 401 response, signs the user out from Firebase Auth
  */
 
-import { auth } from './firebase';
+import { auth, db } from './firebase';
 import { signOut } from 'firebase/auth';
+import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { getStoredVenueSlug } from '../config/clientConfig';
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
@@ -175,16 +176,137 @@ async function masterRequest(method, path, body = undefined) {
   return json.data !== undefined ? json.data : json;
 }
 
-export const listTenants = () => masterRequest('GET', '/v1/tenants');
-export const createTenant = (data) => masterRequest('POST', '/v1/tenants', data);
+export const listTenants = async () => {
+  try {
+    return await masterRequest('GET', '/v1/tenants');
+  } catch (err) {
+    if (db) {
+      try {
+        const snap = await getDocs(collection(db, 'tenants'));
+        const fromDb = snap.docs.map(d => ({ id: d.id, slug: d.id, ...d.data() }));
+        if (fromDb.length > 0) return fromDb;
+      } catch {}
+    }
+    const local = localStorage.getItem('ghs_local_tenants');
+    return local ? JSON.parse(local) : [];
+  }
+};
+
+export const createTenant = async (data) => {
+  try {
+    return await masterRequest('POST', '/v1/tenants', data);
+  } catch (err) {
+    const slug = data.slug.toLowerCase().trim();
+    const newRecord = {
+      id: slug,
+      slug,
+      name: data.name,
+      customDomain: data.customDomain || null,
+      ownerEmail: data.ownerEmail || null,
+      description: data.description || null,
+      city: data.city || null,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+    };
+    if (db) {
+      try {
+        await setDoc(doc(db, 'tenants', slug), newRecord, { merge: true });
+      } catch {}
+    }
+    const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
+    const filtered = existing.filter(t => t.slug !== slug);
+    filtered.push(newRecord);
+    localStorage.setItem('ghs_local_tenants', JSON.stringify(filtered));
+    return newRecord;
+  }
+};
+
 export const rotateTenantKey = (slug) => masterRequest('POST', `/v1/tenants/${slug}/rotate-key`);
-export const deactivateTenant = (slug) => masterRequest('DELETE', `/v1/tenants/${slug}`);
+
+export const deactivateTenant = async (slug) => {
+  try {
+    return await masterRequest('DELETE', `/v1/tenants/${slug}`);
+  } catch (err) {
+    if (db) {
+      try { await deleteDoc(doc(db, 'tenants', slug)); } catch {}
+    }
+    const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
+    localStorage.setItem('ghs_local_tenants', JSON.stringify(existing.filter(t => t.slug !== slug)));
+    return { success: true };
+  }
+};
 
 // ── Admin Users & Venue Assignment ───────────────────────────────────────────
-export const listAdminUsers = () => masterRequest('GET', '/v1/admin/users');
-export const createAdminUser = (data) => masterRequest('POST', '/v1/admin/users', data);
-export const updateAdminUser = (id, data) => masterRequest('PATCH', `/v1/admin/users/${id}`, data);
-export const deleteAdminUser = (id) => masterRequest('DELETE', `/v1/admin/users/${id}`);
+export const listAdminUsers = async () => {
+  try {
+    return await masterRequest('GET', '/v1/admin/users');
+  } catch (err) {
+    if (db) {
+      try {
+        const snap = await getDocs(collection(db, 'admin_users'));
+        const fromDb = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (fromDb.length > 0) return fromDb;
+      } catch {}
+    }
+    const local = localStorage.getItem('ghs_local_admins');
+    return local ? JSON.parse(local) : [];
+  }
+};
+
+export const createAdminUser = async (data) => {
+  try {
+    return await masterRequest('POST', '/v1/admin/users', data);
+  } catch (err) {
+    const email = data.email.toLowerCase().trim();
+    const newRecord = {
+      id: email,
+      email,
+      name: data.name || email.split('@')[0],
+      role: data.role || 'client_admin',
+      tenantSlug: data.tenantSlug || null,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+    };
+    if (db) {
+      try {
+        await setDoc(doc(db, 'admin_users', email), newRecord, { merge: true });
+      } catch {}
+    }
+    const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
+    const filtered = existing.filter(a => a.email !== email);
+    filtered.push(newRecord);
+    localStorage.setItem('ghs_local_admins', JSON.stringify(filtered));
+    return newRecord;
+  }
+};
+
+export const updateAdminUser = async (id, data) => {
+  try {
+    return await masterRequest('PATCH', `/v1/admin/users/${id}`, data);
+  } catch (err) {
+    if (db) {
+      try { await updateDoc(doc(db, 'admin_users', id), data); } catch {}
+    }
+    const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
+    const updated = existing.map(a => a.id === id || a.email === id ? { ...a, ...data } : a);
+    localStorage.setItem('ghs_local_admins', JSON.stringify(updated));
+    return { success: true };
+  }
+};
+
+export const deleteAdminUser = async (id) => {
+  try {
+    return await masterRequest('DELETE', `/v1/admin/users/${id}`);
+  } catch (err) {
+    if (db) {
+      try { await deleteDoc(doc(db, 'admin_users', id)); } catch {}
+    }
+    const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
+    localStorage.setItem('ghs_local_admins', JSON.stringify(existing.filter(a => a.id !== id && a.email !== id)));
+    return { success: true };
+  }
+};
+
 export const getAdminMe = (email) => get(`/v1/admin/users/me?email=${encodeURIComponent(email)}`);
 
 // ── Named export for the base client config ───

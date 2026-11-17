@@ -3,23 +3,19 @@
  *
  * Roles:
  * - super_admin: Platform owner (e.g. ayanmalaviya111@gmail.com) with full access across all venues.
- * - client_admin: Venue owner (e.g. miteshpujara04@gmail.com) restricted to their own venue ('gamezone').
- * - member: Player/Customer (e.g. ayanmalaviya10@gmail.com) with booking & wallet access only.
+ * - client_admin: Venue owner restricted to their own venue.
+ * - member: Player/Customer with booking & wallet access.
  */
 
 export const SUPER_ADMIN_EMAILS = [
   'ayanmalaviya111@gmail.com',
 ];
 
-// Client venue owners: Email -> Assigned Tenant Slug
-export const CLIENT_ADMINS = {
-  'miteshpujara04@gmail.com': 'gamingworld',
-};
+// Client venue owners: Email -> Assigned Tenant Slug (Populated dynamically via database)
+export const CLIENT_ADMINS = {};
 
 // Explicit regular player/customer accounts
-export const REGULAR_USER_EMAILS = [
-  'ayanmalaviya10@gmail.com',
-];
+export const REGULAR_USER_EMAILS = [];
 
 // Dynamic admin registry populated from PostgreSQL database
 const dynamicAdminRegistry = new Map();
