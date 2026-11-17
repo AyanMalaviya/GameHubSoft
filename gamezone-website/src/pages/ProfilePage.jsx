@@ -246,8 +246,8 @@ function ProfileSection({ user, profile, onRefresh }) {
   return (
     <SectionCard title="Personal Info" icon={User} id="personal-info">
       <form onSubmit={handleSave} noValidate>
-        <Field label="Display Name" icon={User}>
-          <input type="text" placeholder="Your name" value={name} onChange={e => setName(e.target.value)}
+        <Field label="Display Name (Optional)" icon={User}>
+          <input type="text" placeholder="Your name (optional)" value={name} onChange={e => setName(e.target.value)}
             style={inputStyle(true, false)}
             onFocus={e => { e.target.style.borderColor = 'rgba(168,85,247,.55)'; e.target.style.boxShadow = '0 0 0 3px rgba(168,85,247,.12)'; }}
             onBlur={e => { e.target.style.borderColor = 'rgba(255,255,255,.1)'; e.target.style.boxShadow = 'none'; }} />
@@ -257,9 +257,9 @@ function ProfileSection({ user, profile, onRefresh }) {
             style={{ ...inputStyle(true, false), opacity: .45, cursor: 'not-allowed' }} />
         </Field>
         <Field
-          label={<span>Phone Number {!profile?.phone && <span style={{ marginLeft: 6, fontSize: '0.65rem', background: 'rgba(239,68,68,.15)', color: '#fca5a5', borderRadius: 4, padding: '1px 6px' }}>Not added</span>}</span>}
-          icon={Phone} hint="Indian mobile (+91). Required to book a station.">
-          <input type="tel" placeholder="+91 98765 43210" value={phone} onChange={e => setPhone2(e.target.value)}
+          label="Phone Number (Optional)"
+          icon={Phone} hint="Indian mobile (+91) (Optional)">
+          <input type="tel" placeholder="+91 98765 43210 (optional)" value={phone} onChange={e => setPhone2(e.target.value)}
             style={inputStyle(true, false)}
             onFocus={e => { e.target.style.borderColor = 'rgba(168,85,247,.55)'; e.target.style.boxShadow = '0 0 0 3px rgba(168,85,247,.12)'; }}
             onBlur={e => { e.target.style.borderColor = 'rgba(255,255,255,.1)'; e.target.style.boxShadow = 'none'; }} />
@@ -451,42 +451,10 @@ export default function ProfilePage() {
 
       <Navbar />
 
-      {!hasPhone && (
-        <div style={{ maxWidth: 680, margin: '0 auto', padding: 'calc(72px + 16px) clamp(16px,3vw,24px) 0' }}>
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 12,
-            padding: '13px 16px', borderRadius: 12,
-            background: 'rgba(239,68,68,0.07)', border: '1px solid rgba(239,68,68,0.25)',
-            animation: 'prof-fadein .3s ease both',
-          }}>
-            <div style={{
-              width: 34, height: 34, borderRadius: 8, flexShrink: 0,
-              background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.3)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}><Phone size={16} color="#fca5a5" /></div>
-            <div style={{ flex: 1 }}>
-              <p style={{ margin: 0, fontSize: '0.82rem', fontWeight: 700, color: '#fca5a5' }}>Phone number missing</p>
-              <p style={{ margin: 0, fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>Required to book a station. Add it below in Personal Info.</p>
-            </div>
-            <a href="#personal-info" style={{
-              flexShrink: 0, padding: '6px 14px', borderRadius: 8,
-              fontSize: '0.78rem', fontWeight: 700,
-              background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)',
-              color: '#fca5a5', textDecoration: 'none', transition: 'background .15s',
-            }}
-              onMouseEnter={e => e.currentTarget.style.background = 'rgba(239,68,68,0.25)'}
-              onMouseLeave={e => e.currentTarget.style.background = 'rgba(239,68,68,0.15)'}
-            >Add Now</a>
-          </div>
-        </div>
-      )}
-
       <main style={{
         position: 'relative', zIndex: 1,
         maxWidth: 680, margin: '0 auto',
-        padding: hasPhone
-          ? 'calc(72px + 32px) clamp(16px,3vw,24px) 64px'
-          : '20px clamp(16px,3vw,24px) 64px',
+        padding: 'calc(72px + 24px) clamp(16px,3vw,24px) 64px',
       }}>
         <Link to="/" style={{
           display: 'inline-flex', alignItems: 'center', gap: 7,
@@ -524,11 +492,11 @@ export default function ProfilePage() {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <span style={{
                 fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.06em',
-                background: hasPhone ? 'rgba(34,197,94,.12)' : 'rgba(239,68,68,.12)',
-                color: hasPhone ? '#86efac' : '#fca5a5',
-                border: `1px solid ${hasPhone ? 'rgba(34,197,94,.25)' : 'rgba(239,68,68,.25)'}`,
+                background: hasPhone ? 'rgba(34,197,94,.12)' : 'rgba(255,255,255,.06)',
+                color: hasPhone ? '#86efac' : 'rgba(255,255,255,.6)',
+                border: `1px solid ${hasPhone ? 'rgba(34,197,94,.25)' : 'rgba(255,255,255,.12)'}`,
                 borderRadius: 5, padding: '2px 8px',
-              }}>{hasPhone ? `📱 ${profile.phone}` : '⚠️ No phone — required for booking'}</span>
+              }}>{hasPhone ? `📱 ${profile.phone}` : '📱 No phone added'}</span>
               <span style={{
                 fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.06em',
                 background: 'rgba(124,58,237,.12)', color: '#c4b5fd',

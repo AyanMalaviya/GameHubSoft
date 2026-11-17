@@ -321,7 +321,6 @@ export default function StationModal({ station, stationIndex, onClose, onGameUpd
 
   const handleBookClick = () => {
     if (!user) { onClose(); navigate('/auth/login'); return; }
-    if (!phone) { setPhoneGate(true); return; }
     setView('start');
   };
 

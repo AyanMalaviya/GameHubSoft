@@ -293,7 +293,7 @@ export default function AuthPage() {
                     />
                   </div>
                   <p style={{ fontSize:'0.7rem', color:'rgba(255,255,255,0.28)', marginTop:4, paddingLeft:2 }}>
-                    Indian mobile (+91). Required before booking — add now or later from your profile.
+                    Indian mobile (+91) (Optional).
                   </p>
                 </div>
               )}

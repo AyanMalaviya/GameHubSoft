@@ -230,14 +230,6 @@ export default function Navbar() {
                 >
                   <UserCircle2 size={15} />
                   <span>{user.displayName?.split(' ')[0] || user.email?.split('@')[0]}</span>
-                  {!phone && (
-                    <span title="Add phone number to book" style={{
-                      width: 7, height: 7, borderRadius: '50%',
-                      background: '#ef4444',
-                      boxShadow: '0 0 5px rgba(239,68,68,.6)',
-                      flexShrink: 0,
-                    }} />
-                  )}
                   {isAdmin && (
                     <span style={{
                       fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.06em',
@@ -311,7 +303,7 @@ export default function Navbar() {
                 className={`mobile-nav-link${isActive('/profile') ? ' mobile-nav-active' : ''}`}
                 onClick={() => setMobile(false)}>
                 <UserCircle2 size={14} style={{ display: 'inline', marginRight: 6, verticalAlign: 'middle' }} />
-                Profile {!phone && '⚠️'}
+                Profile
               </Link>
             </>
           )}

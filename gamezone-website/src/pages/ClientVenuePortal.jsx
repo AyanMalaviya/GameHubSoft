@@ -291,12 +291,12 @@ export default function ClientVenuePortal() {
 
   const handleConfirmMakeBusy = async (e) => {
     e.preventDefault();
-    if (!busyModalStation || !busyCustomerName.trim()) return;
+    if (!busyModalStation) return;
     setSavingBusySession(true);
     setActionError(null);
     try {
       const gameName = busyCurrentGame.trim() || 'Custom Session';
-      const customer = busyCustomerName.trim();
+      const customer = busyCustomerName.trim() || 'Walk-in Guest';
       const startTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
       await updateStation(busyModalStation.id, {
@@ -2009,12 +2009,11 @@ export default function ClientVenuePortal() {
               <form onSubmit={handleConfirmMakeBusy}>
                 <div style={{ marginBottom: 14 }}>
                   <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)', marginBottom: 6 }}>
-                    PLAYER / CUSTOMER NAME *
+                    PLAYER / CUSTOMER NAME (OPTIONAL)
                   </label>
                   <input
                     type="text"
-                    required
-                    placeholder="e.g. Rahul Sharma"
+                    placeholder="e.g. Rahul Sharma (or leave blank for Walk-in)"
                     value={busyCustomerName}
                     onChange={(e) => setBusyCustomerName(e.target.value)}
                     style={{
