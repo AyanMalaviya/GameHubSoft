@@ -607,4 +607,10 @@
   .super-admin-title {
     font-size: 1.15rem !important;
   }
+
+  /* Prevent pills and badges from breaking words up/down */
+  .adm-pill, .badge, .role-badge, [class*="pill"], [class*="badge"], td span {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
 }

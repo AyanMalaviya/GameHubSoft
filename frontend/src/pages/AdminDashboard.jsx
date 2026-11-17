@@ -1832,12 +1832,16 @@ const AdminsPanel = () => {
                       <div style={{ fontWeight: 600, color: '#fff' }}>{a.name || a.email.split('@')[0]}</div>
                       <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)' }}>{a.email}</div>
                     </td>
-                    <td style={{ padding: '12px 10px' }}>
+                    <td style={{ padding: '12px 10px', whiteSpace: 'nowrap' }}>
                       <span style={{
                         padding: '2px 8px',
                         borderRadius: 99,
                         fontSize: '0.65rem',
                         fontWeight: 700,
+                        whiteSpace: 'nowrap',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        flexShrink: 0,
                         background: a.role === 'super_admin' ? 'rgba(236,72,153,0.15)' : 'rgba(56,189,248,0.15)',
                         border: `1px solid ${a.role === 'super_admin' ? 'rgba(236,72,153,0.35)' : 'rgba(56,189,248,0.35)'}`,
                         color: a.role === 'super_admin' ? '#f472b6' : '#38bdf8',

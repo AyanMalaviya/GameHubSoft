@@ -1040,6 +1040,8 @@ export default function SuperAdminDashboard() {
                                   display: 'inline-flex',
                                   alignItems: 'center',
                                   gap: 2,
+                                  whiteSpace: 'nowrap',
+                                  flexShrink: 0,
                                 }}
                               >
                                 👑 VENUE OWNER
@@ -1047,10 +1049,10 @@ export default function SuperAdminDashboard() {
                             )}
                           </div>
                         </td>
-                        <td style={{ padding: '8px 10px', color: 'rgba(255,255,255,0.7)' }}>
+                        <td style={{ padding: '8px 10px', color: 'rgba(255,255,255,0.7)', whiteSpace: 'nowrap' }}>
                           {admin.name || '—'}
                         </td>
-                        <td style={{ padding: '8px 10px' }}>
+                        <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
                           <span
                             style={{
                               padding: '2px 7px',
@@ -1060,6 +1062,10 @@ export default function SuperAdminDashboard() {
                               background: admin.role === 'super_admin' ? 'rgba(236,72,153,0.15)' : 'rgba(56,189,248,0.15)',
                               color: admin.role === 'super_admin' ? '#f472b6' : '#38bdf8',
                               border: `1px solid ${admin.role === 'super_admin' ? 'rgba(236,72,153,0.3)' : 'rgba(56,189,248,0.3)'}`,
+                              whiteSpace: 'nowrap',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              flexShrink: 0,
                             }}
                           >
                             {admin.role === 'super_admin' ? 'SUPER ADMIN' : 'CLIENT ADMIN'}

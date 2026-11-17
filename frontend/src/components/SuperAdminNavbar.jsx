@@ -50,6 +50,10 @@ export default function SuperAdminNavbar({ currentUser, onLogout }) {
                   fontSize: '0.62rem',
                   fontWeight: 800,
                   letterSpacing: '0.08em',
+                  whiteSpace: 'nowrap',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  flexShrink: 0,
                 }}
               >
                 SUPER ADMIN

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, UserCircle2, Coins, ChevronDown } from 'lucide-react';
+import { LayoutDashboard, UserCircle2, Coins, ChevronDown, Home, Gamepad2, Tag } from 'lucide-react';
 import useAuthStore from '../store/authStore';
 import WalletPassbookModal from './WalletPassbookModal';
 import { getPointsBalance } from '../lib/api';
@@ -428,6 +428,188 @@ export default function Navbar() {
           </div>
         </div>
       </div>
+
+      {/* ── Mobile & PWA Bottom Tab Navigator ─────────────────────── */}
+      <nav
+        className="pwa-bottom-tabbar"
+        aria-label="Mobile Navigation"
+        style={{
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: 'calc(54px + env(safe-area-inset-bottom, 0px))',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          background: 'rgba(9, 7, 18, 0.94)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
+          borderTop: '1px solid rgba(168, 85, 247, 0.22)',
+          display: 'none',
+          justifyContent: 'space-around',
+          alignItems: 'center',
+          zIndex: 1000,
+          boxShadow: '0 -4px 24px rgba(0, 0, 0, 0.55)',
+        }}
+      >
+        <Link
+          to="/"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flex: 1,
+            height: '100%',
+            color: isActive('/') ? '#c084fc' : 'rgba(255,255,255,0.45)',
+            textDecoration: 'none',
+            fontSize: '0.62rem',
+            fontWeight: 700,
+            gap: 3,
+            transition: 'all 0.2s',
+          }}
+        >
+          <Home size={18} color={isActive('/') ? '#c084fc' : 'rgba(255,255,255,0.45)'} />
+          <span>Home</span>
+        </Link>
+
+        <Link
+          to="/stations"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flex: 1,
+            height: '100%',
+            color: isActive('/stations') ? '#c084fc' : 'rgba(255,255,255,0.45)',
+            textDecoration: 'none',
+            fontSize: '0.62rem',
+            fontWeight: 700,
+            gap: 3,
+            transition: 'all 0.2s',
+          }}
+        >
+          <Gamepad2 size={18} color={isActive('/stations') ? '#c084fc' : 'rgba(255,255,255,0.45)'} />
+          <span>Stations</span>
+        </Link>
+
+        <Link
+          to="/pricing"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flex: 1,
+            height: '100%',
+            color: isActive('/pricing') ? '#c084fc' : 'rgba(255,255,255,0.45)',
+            textDecoration: 'none',
+            fontSize: '0.62rem',
+            fontWeight: 700,
+            gap: 3,
+            transition: 'all 0.2s',
+          }}
+        >
+          <Tag size={18} color={isActive('/pricing') ? '#c084fc' : 'rgba(255,255,255,0.45)'} />
+          <span>Pricing</span>
+        </Link>
+
+        {isAdmin ? (
+          <Link
+            to={roleInfo.isSuperAdmin ? '/super-admin' : '/portal'}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flex: 1,
+              height: '100%',
+              color: (isActive('/portal') || isActive('/super-admin') || isActive('/admin')) ? '#ec4899' : 'rgba(255,255,255,0.45)',
+              textDecoration: 'none',
+              fontSize: '0.62rem',
+              fontWeight: 700,
+              gap: 3,
+              transition: 'all 0.2s',
+            }}
+          >
+            <LayoutDashboard size={18} color={(isActive('/portal') || isActive('/super-admin') || isActive('/admin')) ? '#ec4899' : 'rgba(255,255,255,0.45)'} />
+            <span>{roleInfo.isSuperAdmin ? 'Admin' : 'Portal'}</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setWalletOpen(true)}
+            style={{
+              background: 'none',
+              border: 'none',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flex: 1,
+              height: '100%',
+              color: walletOpen ? '#fbbf24' : 'rgba(255,255,255,0.45)',
+              fontSize: '0.62rem',
+              fontWeight: 700,
+              gap: 3,
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              padding: 0,
+            }}
+          >
+            <Coins size={18} color={walletOpen ? '#fbbf24' : 'rgba(255,255,255,0.45)'} />
+            <span>Wallet</span>
+          </button>
+        )}
+
+        {user ? (
+          <Link
+            to="/profile"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flex: 1,
+              height: '100%',
+              color: isActive('/profile') ? '#c084fc' : 'rgba(255,255,255,0.45)',
+              textDecoration: 'none',
+              fontSize: '0.62rem',
+              fontWeight: 700,
+              gap: 3,
+              transition: 'all 0.2s',
+            }}
+          >
+            <UserCircle2 size={18} color={isActive('/profile') ? '#c084fc' : 'rgba(255,255,255,0.45)'} />
+            <span>Profile</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => goAuth('login')}
+            style={{
+              background: 'none',
+              border: 'none',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flex: 1,
+              height: '100%',
+              color: 'rgba(255,255,255,0.45)',
+              fontSize: '0.62rem',
+              fontWeight: 700,
+              gap: 3,
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              padding: 0,
+            }}
+          >
+            <UserCircle2 size={18} color="rgba(255,255,255,0.45)" />
+            <span>Login</span>
+          </button>
+        )}
+      </nav>
 
       {/* Customer Wallet & Passbook Modal */}
       <WalletPassbookModal isOpen={walletOpen} onClose={() => setWalletOpen(false)} />
