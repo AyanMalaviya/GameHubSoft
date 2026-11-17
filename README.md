@@ -1,110 +1,108 @@
-# 🎮 GameHubSoft™ — Enterprise Multi-Tenant Booking Engine & Wrapper Suite
+# 🎮 GameHubSoft™ — Multi-Tenant Platform & Client Suites
 
-**GameHubSoft** is an industry-standard, white-label venue reservation and booking suite designed for commercial gaming lounges, esports cafes, racing simulation arenas, snooker/billiards clubs, VR arenas, and sports turfs.
+**GameHubSoft** is an enterprise multi-tenant booking engine and venue management system designed for gaming lounges, esports centers, racing simulators, and entertainment arenas.
 
 ```
 d:\GameHubSoft\
-├── backend/          # Enterprise Multi-Tenant Engine (PostgreSQL + Prisma + SSE + Cloud Run)
-└── frontend/         # White-Label PWA Client Booking Interface (Custom Website Wrapper)
+├── frontend/          # Platform Super Admin Dashboard (Hosted on Vercel: GameHubSoft.vercel.app)
+├── gamezone-website/  # Client & Venue Frontend (GameZone & Gaming World custom websites)
+└── backend/           # Standalone Multi-Tenant API Engine (Independent Git Repository)
 ```
 
 ---
 
-## 🏛️ Legal & Brand Clearance
+## 🏛️ System Architecture
 
-- **Brand Designation**: `GameHubSoft` (Short form: `GHS`, Package scope: `@gamehubsoft/*`)
-- **Category Scope**: Class 9 (Software) & Class 42 (Software as a Service - SaaS).
-- **Legality & Freedom to Operate**: 
-  Unlike generic names such as *"GameHub"* or *"GameZone"* (which face widespread trademark conflicts in gaming hardware and software categories), the compound corporate name **GameHubSoft** / **GameHubSoft Systems** is legally distinct, clean, and not occupied by any reservation SaaS provider.
+### 1. `frontend/` — Platform Super Admin Dashboard (`GameHubSoft.vercel.app`)
+- **Strictly Gated Access**: Only the Super Admin (`ayanmalaviya111@gmail.com`) can log in via Google Auth.
+- **Tenant Management**: Provision and configure venues (`gamezone`, `gamingworld`, etc.).
+- **Client Admin Assignment**: Super Admin can assign venue owners as admins (e.g. `miteshpujara04@gmail.com` as admin for `gamingworld`).
+- **Global Overview**: Real-time overview of all connected venues, global revenue turnover, station inventory, and bookings.
+- **Hosting**: Vercel production at `GameHubSoft.vercel.app` (Root Directory: `frontend`).
 
----
+### 2. `gamezone-website/` — Venue Client & Customer Website
+- **Multi-Venue Support**:
+  - `gamezone` (`GameZone`, Mumbai · Vercel Production, `gamezoneayan.vercel.app`)
+  - `gamingworld` (`Gaming World`, Pune · Localhost Arena, `localhost` / `gamingworld.com`)
+- **Dynamic Station Layouts**:
+  - 4 customizable view modes: 3D Cyber Cards, Arena Pods, Competitive List, and Floor Plan Bay View.
+  - Category filters: PS5 Consoles, PC Master Race, Simulators, VR, Turfs.
+  - **[Ask Developer for Custom Layout]** modal allowing venue owners to submit custom floor plan requests directly to lead developer (`ayanmalaviya111@gmail.com`).
+- **Client Venue Admin Portal (`/portal` / `/admin`)**:
+  - Accessible directly on the venue domain by the assigned client admin (e.g., `miteshpujara04@gmail.com`).
+  - Add & edit stations, hardware specs, games, and hourly rates.
+  - Manage live slot availability (block slots for maintenance/walk-ins, unblock slots).
+  - Front-desk counter booking engine (cash/UPI booking without gateway).
+  - Customer point credits and real-time ledger auditing.
+- **Customer Experience**:
+  - PWA support (installable on mobile and desktop).
+  - Customer digital pass with QR code and live timer.
+  - Loyalty wallet points system (1 Point = ₹1) with 6-digit Email OTP verification.
+  - Direct UPI intent / QR code fallback payment flow.
 
-## 📂 Architecture Overview
-
-### 1. `backend/` — The Core Template Engine
-- **Tech Stack**: TypeScript, Node.js 20+, Express, PostgreSQL, Prisma ORM, Nodemailer, Razorpay SDK, Docker Alpine.
-- **Multi-Tenancy**: Complete tenant isolation via `tenantId`, `X-Tenant-Slug`, and hashed `X-API-Key` headers or query parameters.
-- **5-Minute Slot Hold Lock**: Concurrency-safe atomic transaction hold lock in `bookingService.ts`. Completely eliminates race conditions and double-booking.
-- **Automated Reaper Service**: Background 60-second cron task that automatically releases expired slot holds back to the public pool.
-- **Points & Wallet System with Email OTP**:
-  - Customer wallet system (1 Point = ₹1).
-  - Spending points requires a time-sensitive 6-digit Email OTP sent via `nodemailer`.
-  - Admin counter credit for cash/UPI payments received at the desk, tournament prizes, loyalty cashbacks, refunds, and gifts.
-- **Real-Time SSE Live Stream**:
-  - Native `GET /v1/stations/live` Server-Sent Events stream broadcasts instant occupancy changes to all connected browsers.
-- **Financial Reports & Accounting**:
-  - `GET /v1/admin/reports/summary`: Gross turnover, Razorpay gateway revenue, cash point top-ups, points redeemed, and booking volumes.
-  - `GET /v1/admin/reports/bookings.csv`: One-click export of historical bookings.
-  - `GET /v1/admin/reports/points.csv`: One-click export of complete immutable points audit ledger.
-- **Zero-Cost Development**:
-  - Runs at $0/month on Serverless PostgreSQL (Neon / Supabase free tiers) and scales seamlessly to Google Cloud SQL with a single `.env` change.
-- **Deployment Ready**:
-  - Production-grade multi-stage Alpine `Dockerfile` and automated Google Cloud Run script (`deploy.sh`).
-- **Interactive Documentation**:
-  - Interactive OpenAPI / Swagger UI live at `http://localhost:8080/docs`.
-
----
-
-### 2. `frontend/` — Custom Website Wrapper
-- **Tech Stack**: React 19, Vite, Tailwind CSS, Zustand, Lucide Icons, PWA.
-- **Dynamic Station Types**:
-  - Instant floor-plan filter chips: All Stations, PS5 Consoles, Racing Simulators, VR Arenas, PC Gaming, Snooker & Pool, and Sports Turfs.
-- **Hybrid Checkout Modal**:
-  - Customers can choose **Points Balance** (verified with 6-digit Email OTP) or **Razorpay / UPI / Card**.
-- **Customer Passbook & Loyalty**:
-  - Live `[🪙 X PTS]` navbar widget, tier progression (Bronze, Silver, Gold, Diamond), and real-time passbook ledger.
-- **Admin Dashboard**:
-  - **Stations**: Live floor plan management, station creation, and rate configuration.
-  - **Bookings**: Real-time reservation list and slot management.
-  - **Users**: User profiles and role assignments.
-  - **Points & Wallet**: Counter point assignment, email balance lookup, and audit trail.
-  - **Reports & Accounting**: Financial summary cards, turnover metrics, and CSV exports.
-- **How to Wrap for a New Client**:
-  1. Open `src/config/clientConfig.js`.
-  2. Customize `brandName`, `tenantId`, `logoUrl`, and theme colors.
-  3. Deploy to Vercel, Netlify, or any static host with one click.
+### 3. `backend/` — Standalone Enterprise API (Separate Git Repo)
+- **Tech Stack**: TypeScript, Node.js 20+, Express, Prisma ORM, Neon PostgreSQL / Cloud SQL, Nodemailer, Docker Alpine.
+- **Git Repository**: Standalone repository (initialized on `main`).
+- **Multi-Tenancy**: Data isolation by `tenantId`, `X-Tenant-Slug`, and domain header matching.
+- **Concurrency Protection**: 5-minute atomic slot hold lock in `bookingService.ts` preventing double-booking.
+- **Automated Reaper Service**: 60-second cron task releasing expired holds back to public pool.
+- **Live SSE Stream**: `GET /v1/stations/live` Server-Sent Events broadcasting occupancy in real-time.
+- **Deployment**: Google Cloud Run (`deploy.sh` / `deploy.ps1`) or Docker container on any cloud host.
 
 ---
 
-## 🚀 Quick Start Guide
+## 🚀 Quick Run Guide
 
-### Step 1: Start the Backend
-```bash
-cd d:\GameHubSoft\backend
-
-# Install dependencies
-npm install
-
-# Configure your database in .env, then generate & push schema:
-npx prisma generate
-npx prisma db push
-npm run prisma:seed
-
-# Start development server
-npm run dev
-```
-- API & Swagger Docs live at: `http://localhost:8080/docs`
-- Health check: `http://localhost:8080/health`
-
-### Step 2: Start the Frontend Wrapper
+### Running Super Admin Frontend (`GameHubSoft.vercel.app`)
 ```bash
 cd d:\GameHubSoft\frontend
-
-# Install dependencies
-npm install
-
-# Start Vite dev server
 npm run dev
+# Live at http://localhost:5173
 ```
-- Application live at: `http://localhost:5173`
+
+### Running Client Website (`gamezone-website`)
+```bash
+cd d:\GameHubSoft\gamezone-website
+npm run dev
+# Live at http://localhost:5173
+```
+
+### Running the Standalone Backend API
+```bash
+cd d:\GameHubSoft\backend
+npm run dev
+# Live at http://localhost:8080
+# Swagger API docs at http://localhost:8080/docs
+```
 
 ---
 
-## 🚢 Deploying to Google Cloud Run
+## 🚢 Git & Deployment Setup
 
-To deploy the backend to Google Cloud Run:
+### 1. Linking Frontend Repositories (GitHub)
+In `d:\GameHubSoft`:
+```bash
+cd d:\GameHubSoft
+git remote add origin https://github.com/AyanMalaviya/gamezone.git
+git push -u origin main
+```
+
+**Deploying to Vercel**:
+- **Project 1 (Super Admin Dashboard)**:
+  - Repository: `AyanMalaviya/gamezone`
+  - Root Directory: `frontend`
+  - Output Directory: `dist`
+  - Domain: `GameHubSoft.vercel.app`
+- **Project 2 (GameZone Client Website)**:
+  - Repository: `AyanMalaviya/gamezone`
+  - Root Directory: `gamezone-website`
+  - Output Directory: `dist`
+  - Domain: `gamezoneayan.vercel.app`
+
+### 2. Pushing Standalone Backend to Separate GitHub Repo
+In `d:\GameHubSoft\backend`:
 ```bash
 cd d:\GameHubSoft\backend
-./deploy.sh
+git remote add origin <YOUR_NEW_BACKEND_GITHUB_REPO_URL>
+git push -u origin main
 ```
-This builds the Docker image with Google Cloud Build and deploys to Cloud Run with automatic SSL and autoscaling (scaling down to zero instances when idle to maintain $0 base cost).
