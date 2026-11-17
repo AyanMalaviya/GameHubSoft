@@ -151,11 +151,12 @@ export default function Navbar() {
             <Link to="/" className="navbar-logo" aria-label="Home">
               <GameZoneLogo size={36} />
               <span className="navbar-logo-text">
-                {clientConfig.shortName || 'GAME'}<span className="navbar-logo-accent">SOFT</span>
+                GAMEHUB<span className="navbar-logo-accent">SOFT</span>
               </span>
             </Link>
 
-            {/* Client Demo Persona Switcher */}
+            {/* Client Venue Switcher (if presets exist) */}
+            {VENUE_PRESETS.length > 0 && (
             <div ref={venueRef} style={{ position: 'relative' }}>
               <button
                 type="button"
@@ -173,7 +174,7 @@ export default function Navbar() {
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
-                title="Switch Demo Client Venue"
+                title="Switch Client Venue"
               >
                 <span>{clientConfig.icon}</span>
                 <span className="hidden sm:inline">{clientConfig.shortName}</span>
@@ -229,6 +230,7 @@ export default function Navbar() {
                 </div>
               )}
             </div>
+            )}
           </div>
 
           <nav className="navbar-links" aria-label="Primary navigation">

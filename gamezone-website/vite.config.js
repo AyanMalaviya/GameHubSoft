@@ -12,6 +12,9 @@ export default defineConfig({
       includeAssets: ['icons/*.png', 'logos/*.svg', 'screenshot-wide.png'],
       manifest: false,              // we use our own /public/manifest.json
       workbox: {
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
         // Cache the app shell + all static assets
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         // Network-first for Firebase API calls so data stays fresh

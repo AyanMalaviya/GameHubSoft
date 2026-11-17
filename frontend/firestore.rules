@@ -54,5 +54,17 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // ── Multi-Tenant Venues & Micro-Sites ──────────────────────────────────
+    match /tenants/{slug} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // ── Admin Users & Venue Owners ──────────────────────────────────────────
+    match /admin_users/{email} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
   }
 }

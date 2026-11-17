@@ -33,7 +33,17 @@ export function switchVenue(slug) {
 }
 
 const currentSlug = getStoredVenueSlug();
-const activePreset = VENUE_PRESETS.find(p => p.slug === currentSlug) || VENUE_PRESETS[1]; // defaults to Gaming World on localhost
+const activePreset = (Array.isArray(VENUE_PRESETS) && VENUE_PRESETS.find(p => p.slug === currentSlug)) || {
+  slug: currentSlug || 'platform',
+  name: 'GameHubSoft',
+  shortName: 'GameHubSoft',
+  tagline: 'Multi-Tenant Cloud Control Tower',
+  accent: '#7c3aed',
+  icon: '⚡',
+  city: 'Cloud Platform',
+  domain: 'gamehubsoft.vercel.app',
+  ownerEmail: 'ayanmalaviya111@gmail.com',
+};
 
 export const clientConfig = {
   // Client Identity

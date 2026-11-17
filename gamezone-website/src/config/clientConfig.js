@@ -43,7 +43,17 @@ export function switchVenue(slug) {
 }
 
 const currentSlug = getStoredVenueSlug();
-const activePreset = VENUE_PRESETS.find(p => p.slug === currentSlug) || VENUE_PRESETS[1]; // defaults to Gaming World on localhost
+const activePreset = (Array.isArray(VENUE_PRESETS) && (VENUE_PRESETS.find(p => p.slug === currentSlug) || VENUE_PRESETS[0])) || {
+  slug: 'gamezone',
+  name: 'GameZone',
+  shortName: 'GameZone',
+  tagline: 'Elite Esports & Console Gaming Lounge',
+  accent: '#7c3aed',
+  icon: '🎮',
+  city: 'Mumbai · Vercel Production',
+  domain: 'gamezoneayan.vercel.app',
+  ownerEmail: 'ayanmalaviya111@gmail.com',
+};
 
 export const clientConfig = {
   // Client Identity

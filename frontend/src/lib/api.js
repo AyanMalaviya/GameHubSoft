@@ -155,6 +155,11 @@ export const updateProfile = (data)  => put('/v1/users/me', data);
 const MASTER_KEY = import.meta.env.VITE_MASTER_ADMIN_KEY ?? 'master_sec_dev_key_change_in_production';
 
 async function masterRequest(method, path, body = undefined) {
+  // If on HTTPS in production and BASE_URL points to localhost, skip fetch to prevent mixed-content blocks
+  if (typeof window !== 'undefined' && window.location.protocol === 'https:' && BASE_URL.includes('localhost')) {
+    throw new Error('Localhost backend not reachable from HTTPS production');
+  }
+
   const headers = {
     'Content-Type': 'application/json',
     'Authorization': `Bearer ${MASTER_KEY}`,
@@ -177,134 +182,180 @@ async function masterRequest(method, path, body = undefined) {
 }
 
 export const listTenants = async () => {
+  let backendTenants = [];
   try {
-    return await masterRequest('GET', '/v1/tenants');
-  } catch (err) {
-    if (db) {
-      try {
-        const snap = await getDocs(collection(db, 'tenants'));
-        const fromDb = snap.docs.map(d => ({ id: d.id, slug: d.id, ...d.data() }));
-        if (fromDb.length > 0) return fromDb;
-      } catch {}
+    const res = await masterRequest('GET', '/v1/tenants');
+    if (Array.isArray(res)) backendTenants = res;
+  } catch {}
+
+  let firestoreTenants = [];
+  if (db) {
+    try {
+      const snap = await getDocs(collection(db, 'tenants'));
+      firestoreTenants = snap.docs.map(d => ({ id: d.id, slug: d.id, ...d.data() }));
+    } catch (err) {
+      console.warn('[api] Firestore getDocs tenants:', err.message);
     }
-    const local = localStorage.getItem('ghs_local_tenants');
-    return local ? JSON.parse(local) : [];
   }
+
+  const localTenants = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
+  const map = new Map();
+  [...localTenants, ...firestoreTenants, ...backendTenants].forEach(t => {
+    if (t && t.slug) map.set(t.slug, { ...t, id: t.slug });
+  });
+
+  return Array.from(map.values());
 };
 
 export const createTenant = async (data) => {
+  const slug = data.slug.toLowerCase().trim();
+  const apiKey = data.apiKey || 'ghs_live_key_' + Math.random().toString(36).substring(2, 10);
+  const newRecord = {
+    id: slug,
+    slug,
+    name: data.name,
+    customDomain: data.customDomain || null,
+    ownerEmail: data.ownerEmail || null,
+    allowedOrigins: data.allowedOrigins || ['*'],
+    description: data.description || null,
+    city: data.city || null,
+    apiKey,
+    isActive: true,
+    createdAt: new Date().toISOString(),
+  };
+
   try {
-    return await masterRequest('POST', '/v1/tenants', data);
-  } catch (err) {
-    const slug = data.slug.toLowerCase().trim();
-    const newRecord = {
-      id: slug,
-      slug,
-      name: data.name,
-      customDomain: data.customDomain || null,
-      ownerEmail: data.ownerEmail || null,
-      description: data.description || null,
-      city: data.city || null,
-      isActive: true,
-      createdAt: new Date().toISOString(),
-    };
-    if (db) {
-      try {
-        await setDoc(doc(db, 'tenants', slug), newRecord, { merge: true });
-      } catch {}
+    const remote = await masterRequest('POST', '/v1/tenants', data);
+    if (remote && remote.apiKey) newRecord.apiKey = remote.apiKey;
+  } catch {}
+
+  if (db) {
+    try {
+      await setDoc(doc(db, 'tenants', slug), newRecord, { merge: true });
+    } catch (dbErr) {
+      console.warn('[api] Firestore setDoc tenants:', dbErr.message);
     }
-    const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
-    const filtered = existing.filter(t => t.slug !== slug);
-    filtered.push(newRecord);
-    localStorage.setItem('ghs_local_tenants', JSON.stringify(filtered));
-    return newRecord;
   }
+
+  const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
+  const filtered = existing.filter(t => t.slug !== slug);
+  filtered.push(newRecord);
+  localStorage.setItem('ghs_local_tenants', JSON.stringify(filtered));
+  return newRecord;
 };
 
-export const rotateTenantKey = (slug) => masterRequest('POST', `/v1/tenants/${slug}/rotate-key`);
+export const rotateTenantKey = async (slug) => {
+  const newKey = 'ghs_live_key_' + Math.random().toString(36).substring(2, 10);
+  try {
+    const res = await masterRequest('POST', `/v1/tenants/${slug}/rotate-key`);
+    if (res && res.apiKey) return res;
+  } catch {}
+
+  if (db) {
+    try { await updateDoc(doc(db, 'tenants', slug), { apiKey: newKey }); } catch {}
+  }
+  const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
+  const updated = existing.map(t => t.slug === slug ? { ...t, apiKey: newKey } : t);
+  localStorage.setItem('ghs_local_tenants', JSON.stringify(updated));
+  return { slug, apiKey: newKey };
+};
 
 export const deactivateTenant = async (slug) => {
   try {
-    return await masterRequest('DELETE', `/v1/tenants/${slug}`);
-  } catch (err) {
-    if (db) {
-      try { await deleteDoc(doc(db, 'tenants', slug)); } catch {}
-    }
-    const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
-    localStorage.setItem('ghs_local_tenants', JSON.stringify(existing.filter(t => t.slug !== slug)));
-    return { success: true };
+    await masterRequest('DELETE', `/v1/tenants/${slug}`);
+  } catch {}
+
+  if (db) {
+    try { await deleteDoc(doc(db, 'tenants', slug)); } catch {}
   }
+  const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
+  localStorage.setItem('ghs_local_tenants', JSON.stringify(existing.filter(t => t.slug !== slug)));
+  return { success: true };
 };
 
 // ── Admin Users & Venue Assignment ───────────────────────────────────────────
 export const listAdminUsers = async () => {
+  let backendAdmins = [];
   try {
-    return await masterRequest('GET', '/v1/admin/users');
-  } catch (err) {
-    if (db) {
-      try {
-        const snap = await getDocs(collection(db, 'admin_users'));
-        const fromDb = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        if (fromDb.length > 0) return fromDb;
-      } catch {}
+    const res = await masterRequest('GET', '/v1/admin/users');
+    if (Array.isArray(res)) backendAdmins = res;
+  } catch {}
+
+  let firestoreAdmins = [];
+  if (db) {
+    try {
+      const snap = await getDocs(collection(db, 'admin_users'));
+      firestoreAdmins = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (err) {
+      console.warn('[api] Firestore getDocs admin_users:', err.message);
     }
-    const local = localStorage.getItem('ghs_local_admins');
-    return local ? JSON.parse(local) : [];
   }
+
+  const localAdmins = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
+  const map = new Map();
+  [...localAdmins, ...firestoreAdmins, ...backendAdmins].forEach(a => {
+    if (a && a.email) map.set(a.email.toLowerCase().trim(), { ...a, id: a.email });
+  });
+
+  return Array.from(map.values());
 };
 
 export const createAdminUser = async (data) => {
+  const email = data.email.toLowerCase().trim();
+  const newRecord = {
+    id: email,
+    email,
+    name: data.name || email.split('@')[0],
+    role: data.role || 'client_admin',
+    tenantSlug: data.tenantSlug || null,
+    isActive: true,
+    createdAt: new Date().toISOString(),
+  };
+
   try {
-    return await masterRequest('POST', '/v1/admin/users', data);
-  } catch (err) {
-    const email = data.email.toLowerCase().trim();
-    const newRecord = {
-      id: email,
-      email,
-      name: data.name || email.split('@')[0],
-      role: data.role || 'client_admin',
-      tenantSlug: data.tenantSlug || null,
-      isActive: true,
-      createdAt: new Date().toISOString(),
-    };
-    if (db) {
-      try {
-        await setDoc(doc(db, 'admin_users', email), newRecord, { merge: true });
-      } catch {}
+    await masterRequest('POST', '/v1/admin/users', data);
+  } catch {}
+
+  if (db) {
+    try {
+      await setDoc(doc(db, 'admin_users', email), newRecord, { merge: true });
+    } catch (dbErr) {
+      console.warn('[api] Firestore setDoc admin_users:', dbErr.message);
     }
-    const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
-    const filtered = existing.filter(a => a.email !== email);
-    filtered.push(newRecord);
-    localStorage.setItem('ghs_local_admins', JSON.stringify(filtered));
-    return newRecord;
   }
+
+  const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
+  const filtered = existing.filter(a => a.email !== email);
+  filtered.push(newRecord);
+  localStorage.setItem('ghs_local_admins', JSON.stringify(filtered));
+  return newRecord;
 };
 
 export const updateAdminUser = async (id, data) => {
   try {
-    return await masterRequest('PATCH', `/v1/admin/users/${id}`, data);
-  } catch (err) {
-    if (db) {
-      try { await updateDoc(doc(db, 'admin_users', id), data); } catch {}
-    }
-    const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
-    const updated = existing.map(a => a.id === id || a.email === id ? { ...a, ...data } : a);
-    localStorage.setItem('ghs_local_admins', JSON.stringify(updated));
-    return { success: true };
+    await masterRequest('PATCH', `/v1/admin/users/${id}`, data);
+  } catch {}
+
+  if (db) {
+    try { await updateDoc(doc(db, 'admin_users', id), data); } catch {}
   }
+  const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
+  const updated = existing.map(a => a.id === id || a.email === id ? { ...a, ...data } : a);
+  localStorage.setItem('ghs_local_admins', JSON.stringify(updated));
+  return { success: true };
 };
 
 export const deleteAdminUser = async (id) => {
   try {
-    return await masterRequest('DELETE', `/v1/admin/users/${id}`);
-  } catch (err) {
-    if (db) {
-      try { await deleteDoc(doc(db, 'admin_users', id)); } catch {}
-    }
-    const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
-    localStorage.setItem('ghs_local_admins', JSON.stringify(existing.filter(a => a.id !== id && a.email !== id)));
-    return { success: true };
+    await masterRequest('DELETE', `/v1/admin/users/${id}`);
+  } catch {}
+
+  if (db) {
+    try { await deleteDoc(doc(db, 'admin_users', id)); } catch {}
   }
+  const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
+  localStorage.setItem('ghs_local_admins', JSON.stringify(existing.filter(a => a.id !== id && a.email !== id)));
+  return { success: true };
 };
 
 export const getAdminMe = (email) => get(`/v1/admin/users/me?email=${encodeURIComponent(email)}`);

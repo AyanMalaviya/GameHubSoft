@@ -1464,7 +1464,8 @@ const AdminsPanel = () => {
   const [newEmail, setNewEmail] = useState('');
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState('client_admin');
-  const [newTenantSlug, setNewTenantSlug] = useState('gamezone');
+  const [newTenantSlug, setNewTenantSlug] = useState('');
+  const [customTenantSlug, setCustomTenantSlug] = useState('');
   const [creating, setCreating] = useState(false);
   const [successMsg, setSuccessMsg] = useState(null);
 
@@ -1496,6 +1497,16 @@ const AdminsPanel = () => {
   const handleCreateAdmin = async (e) => {
     e.preventDefault();
     if (!newEmail.trim()) return;
+
+    let assignedSlug = undefined;
+    if (newRole === 'client_admin') {
+      assignedSlug = (newTenantSlug === '__custom__' || !newTenantSlug ? customTenantSlug : newTenantSlug).trim().toLowerCase();
+      if (!assignedSlug) {
+        alert('Please specify an assigned venue slug for this venue owner.');
+        return;
+      }
+    }
+
     setCreating(true);
     setError(null);
     setSuccessMsg(null);
@@ -1504,13 +1515,14 @@ const AdminsPanel = () => {
         email: newEmail.trim().toLowerCase(),
         name: newName.trim() || undefined,
         role: newRole,
-        tenantSlug: newRole === 'client_admin' ? newTenantSlug : undefined,
+        tenantSlug: assignedSlug,
       });
 
-      registerDynamicAdmin(newEmail.trim().toLowerCase(), newRole, newTenantSlug, newName.trim());
-      setSuccessMsg(`Successfully granted ${newRole === 'super_admin' ? 'Super Admin' : `Venue Owner (${newTenantSlug})`} to ${newEmail.trim()}!`);
+      registerDynamicAdmin(newEmail.trim().toLowerCase(), newRole, assignedSlug, newName.trim());
+      setSuccessMsg(`Successfully granted ${newRole === 'super_admin' ? 'Super Admin' : `Venue Owner (${assignedSlug})`} to ${newEmail.trim()}!`);
       setNewEmail('');
       setNewName('');
+      setCustomTenantSlug('');
       setShowAddModal(false);
       await fetchData();
     } catch (err) {
@@ -1658,20 +1670,50 @@ const AdminsPanel = () => {
             {newRole === 'client_admin' && (
               <div>
                 <label style={{ display: 'block', fontSize: '0.65rem', color: '#38bdf8', letterSpacing: '0.08em', marginBottom: 4, fontWeight: 700 }}>
-                  ASSIGNED VENUE / GAMEZONE *
+                  ASSIGNED VENUE *
                 </label>
-                <select
-                  value={newTenantSlug}
-                  onChange={e => setNewTenantSlug(e.target.value)}
-                  style={{ ...inputStyle, cursor: 'pointer' }}
-                >
-                  {tenants.map(t => (
-                    <option key={t.id || t.slug} value={t.slug}>
-                      {t.name} ({t.slug}) {t.customDomain ? `· ${t.customDomain}` : ''}
-                    </option>
-                  ))}
-                  {tenants.length === 0 && <option value="gamezone">GameZone Gaming Lounge (gamezone)</option>}
-                </select>
+                {tenants.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <select
+                      value={newTenantSlug}
+                      onChange={e => setNewTenantSlug(e.target.value)}
+                      style={{ ...inputStyle, cursor: 'pointer' }}
+                    >
+                      <option value="">-- Select Created Venue --</option>
+                      {tenants.map(t => (
+                        <option key={t.id || t.slug} value={t.slug}>
+                          {t.name} ({t.slug}) {t.customDomain ? `· ${t.customDomain}` : ''}
+                        </option>
+                      ))}
+                      <option value="__custom__">+ Enter Custom Venue Slug...</option>
+                    </select>
+                    {newTenantSlug === '__custom__' && (
+                      <input
+                        type="text"
+                        placeholder="Type venue slug (e.g. gamezone)"
+                        value={customTenantSlug}
+                        onChange={e => setCustomTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ''))}
+                        style={{ ...inputStyle, border: '1px solid #7c3aed' }}
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <input
+                      type="text"
+                      placeholder="Type venue slug (e.g. gamezone)"
+                      value={customTenantSlug}
+                      onChange={e => {
+                        setCustomTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ''));
+                        setNewTenantSlug('__custom__');
+                      }}
+                      style={inputStyle}
+                    />
+                    <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)', marginTop: 4 }}>
+                      No venues onboarded yet. Type any venue slug here, or onboard in the "Venues" tab.
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1872,11 +1914,12 @@ const TenantsPanel = () => {
         ownerEmail: newOwner.trim().toLowerCase() || undefined,
         allowedOrigins: newOrigin.split(',').map(s => s.trim()).filter(Boolean),
       });
-      setCreatedApiKey(res.apiKey);
+      setCreatedApiKey(res?.apiKey || 'ghs_live_key_' + Math.random().toString(36).substring(2, 9));
       setNewSlug('');
       setNewName('');
       setNewDomain('');
       setNewOwner('');
+      setShowAddModal(false);
       await fetchTenants();
     } catch (err) {
       alert(`Provisioning failed: ${err.message}`);
