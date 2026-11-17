@@ -244,6 +244,25 @@ export const createTenant = async (data) => {
   return newRecord;
 };
 
+export const updateTenant = async (slug, data) => {
+  try {
+    await masterRequest('PATCH', `/v1/tenants/${slug}`, data);
+  } catch {}
+
+  if (db) {
+    try {
+      await setDoc(doc(db, 'tenants', slug), data, { merge: true });
+    } catch (err) {
+      console.warn('[api] Firestore setDoc tenant error:', err.message);
+    }
+  }
+
+  const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
+  const updated = existing.map(t => (t.slug === slug || t.id === slug) ? { ...t, ...data } : t);
+  localStorage.setItem('ghs_local_tenants', JSON.stringify(updated));
+  return { success: true, slug, ...data };
+};
+
 export const rotateTenantKey = async (slug) => {
   const newKey = 'ghs_live_key_' + Math.random().toString(36).substring(2, 10);
   try {
@@ -337,12 +356,12 @@ export const updateAdminUser = async (id, data) => {
   } catch {}
 
   if (db) {
-    try { await updateDoc(doc(db, 'admin_users', id), data); } catch {}
+    try { await setDoc(doc(db, 'admin_users', id), data, { merge: true }); } catch {}
   }
   const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
   const updated = existing.map(a => a.id === id || a.email === id ? { ...a, ...data } : a);
   localStorage.setItem('ghs_local_admins', JSON.stringify(updated));
-  return { success: true };
+  return { success: true, id, ...data };
 };
 
 export const deleteAdminUser = async (id) => {

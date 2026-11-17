@@ -7,7 +7,7 @@ import {
   BookOpen, Pencil, X as XIcon, Coins, Search, Gift, Trophy,
   FileSpreadsheet, Download, TrendingUp, BarChart3,
   Building2, Key, Copy, Check,
-  QrCode, CheckSquare, Undo2,
+  QrCode, CheckSquare, Undo2, Edit3,
 } from 'lucide-react';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import useStationData from '../hooks/useStationData';
@@ -18,7 +18,7 @@ import { useAllBookings } from '../hooks/useBookings';
 import {
   adminCreditPoints, getPointsBalance, getPointsHistory,
   getFinancialSummary, downloadReportCsv,
-  listTenants, createTenant, rotateTenantKey, deactivateTenant,
+  listTenants, createTenant, updateTenant, rotateTenantKey, deactivateTenant,
   checkInBooking, cancelBooking,
   listAdminUsers, createAdminUser, updateAdminUser, deleteAdminUser,
 } from '../lib/api';
@@ -788,7 +788,7 @@ const PointsPanel = ({ adminEmail }) => {
         points: Number(points),
         type,
         description: description.trim() || undefined,
-        adminEmail: adminEmail || 'ayanmalaviya111@gmail.com',
+        adminEmail: adminEmail || 'admin@gamehubsoft.com',
       });
       setSuccessMsg(`Successfully assigned ${points} points to ${email.trim()}! New balance: ${res.customer.newPointsBalance} PTS`);
       setEmail('');
@@ -1542,6 +1542,53 @@ const AdminsPanel = () => {
     }
   };
 
+  // Admin Edit Modal Form
+  const [editingAdmin, setEditingAdmin] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [editRole, setEditRole] = useState('client_admin');
+  const [editTenantSlug, setEditTenantSlug] = useState('');
+  const [editCustomSlug, setEditCustomSlug] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const handleStartEditAdmin = (admin) => {
+    setEditingAdmin(admin);
+    setEditName(admin.name || '');
+    setEditRole(admin.role || 'client_admin');
+    const slug = admin.tenantSlug || admin.tenant?.slug || '';
+    setEditTenantSlug(slug);
+    setEditCustomSlug(slug);
+  };
+
+  const handleSaveEditAdmin = async (e) => {
+    e.preventDefault();
+    if (!editingAdmin) return;
+    setSavingEdit(true);
+    try {
+      let finalSlug = undefined;
+      if (editRole === 'client_admin') {
+        finalSlug = (editTenantSlug === '__custom__' || !editTenantSlug ? editCustomSlug : editTenantSlug).trim().toLowerCase();
+        if (!finalSlug) {
+          alert('Please specify an assigned venue slug for this venue owner.');
+          setSavingEdit(false);
+          return;
+        }
+      }
+      await updateAdminUser(editingAdmin.id || editingAdmin.email, {
+        name: editName.trim() || undefined,
+        role: editRole,
+        tenantSlug: finalSlug,
+      });
+      registerDynamicAdmin(editingAdmin.email, editRole, finalSlug, editName.trim());
+      setSuccessMsg(`Successfully updated permissions for ${editingAdmin.email}!`);
+      setEditingAdmin(null);
+      await fetchData();
+    } catch (err) {
+      alert(`Update failed: ${err.message}`);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Header bar */}
@@ -1803,7 +1850,7 @@ const AdminsPanel = () => {
                         <span style={{ color: 'rgba(255,255,255,0.5)', fontStyle: 'italic' }}>All Venues (Master)</span>
                       ) : (
                         <code style={{ background: 'rgba(56,189,248,0.1)', color: '#38bdf8', padding: '2px 6px', borderRadius: 4, fontSize: '0.72rem' }}>
-                          {a.tenant?.name || a.tenant?.slug || 'gamezone'}
+                          {a.tenant?.name || a.tenantSlug || a.tenant?.slug || 'Unassigned'}
                         </code>
                       )}
                     </td>
@@ -1818,7 +1865,7 @@ const AdminsPanel = () => {
                           <span>{a.tenant.customDomain}</span>
                         </a>
                       ) : (
-                        <span style={{ color: 'rgba(255,255,255,0.3)' }}>/?tenant={a.tenant?.slug || 'gamezone'}</span>
+                        <span style={{ color: 'rgba(255,255,255,0.3)' }}>/?tenant={a.tenantSlug || a.tenant?.slug || 'gamezone'}</span>
                       )}
                     </td>
                     <td style={{ padding: '12px 10px' }}>
@@ -1835,22 +1882,41 @@ const AdminsPanel = () => {
                       </span>
                     </td>
                     <td style={{ padding: '12px 10px', textAlign: 'right' }}>
-                      {a.email !== 'ayanmalaviya111@gmail.com' && (
+                      <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                         <button
-                          onClick={() => handleRevoke(a.id, a.email)}
+                          onClick={() => handleStartEditAdmin(a)}
                           style={{
-                            background: 'rgba(239,68,68,0.1)',
-                            border: '1px solid rgba(239,68,68,0.25)',
-                            color: '#f87171',
+                            background: 'rgba(56,189,248,0.1)',
+                            border: '1px solid rgba(56,189,248,0.25)',
+                            color: '#38bdf8',
                             borderRadius: 6,
                             padding: '4px 8px',
                             fontSize: '0.68rem',
                             cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
                           }}
                         >
-                          Revoke
+                          <Edit3 size={11} /> Edit
                         </button>
-                      )}
+                        {a.email !== 'ayanmalaviya111@gmail.com' && (
+                          <button
+                            onClick={() => handleRevoke(a.id, a.email)}
+                            style={{
+                              background: 'rgba(239,68,68,0.1)',
+                              border: '1px solid rgba(239,68,68,0.25)',
+                              color: '#f87171',
+                              borderRadius: 6,
+                              padding: '4px 8px',
+                              fontSize: '0.68rem',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Revoke
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1859,6 +1925,190 @@ const AdminsPanel = () => {
           </div>
         )}
       </div>
+
+      {/* Edit Admin Modal */}
+      {editingAdmin && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.85)',
+          backdropFilter: 'blur(8px)',
+          zIndex: 9999,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px',
+        }}>
+          <div style={{
+            width: 'min(500px, 100%)',
+            background: '#0d0d14',
+            border: '1px solid rgba(56,189,248,0.3)',
+            borderRadius: 18,
+            padding: '24px',
+            boxShadow: '0 20px 60px rgba(0,0,0,0.9), 0 0 40px rgba(56,189,248,0.15)',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <div>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff', margin: 0 }}>
+                  Edit Admin Permissions
+                </h3>
+                <div style={{ fontSize: '0.78rem', color: '#38bdf8', marginTop: 2 }}>
+                  {editingAdmin.email}
+                </div>
+              </div>
+              <button
+                onClick={() => setEditingAdmin(null)}
+                style={{
+                  background: 'rgba(255,255,255,0.06)',
+                  border: 'none',
+                  color: '#fff',
+                  borderRadius: 8,
+                  padding: '6px 10px',
+                  cursor: 'pointer',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditAdmin} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                  ADMIN FULL NAME
+                </label>
+                <input
+                  type="text"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="e.g. John Doe"
+                  style={{
+                    width: '100%',
+                    padding: '9px 12px',
+                    borderRadius: 8,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    color: '#fff',
+                    fontSize: '0.85rem',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                  ROLE LEVEL
+                </label>
+                <select
+                  value={editRole}
+                  onChange={(e) => setEditRole(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '9px 12px',
+                    borderRadius: 8,
+                    background: '#13131f',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    color: '#fff',
+                    fontSize: '0.85rem',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <option value="client_admin">Client Admin (Single Venue Owner)</option>
+                  <option value="super_admin">Platform Super Admin (Cross-Venue)</option>
+                </select>
+              </div>
+
+              {editRole === 'client_admin' && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                    ASSIGNED VENUE
+                  </label>
+                  <select
+                    value={editTenantSlug}
+                    onChange={(e) => setEditTenantSlug(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '9px 12px',
+                      borderRadius: 8,
+                      background: '#13131f',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      color: '#fff',
+                      fontSize: '0.85rem',
+                      boxSizing: 'border-box',
+                      marginBottom: editTenantSlug === '__custom__' || !editTenantSlug ? 8 : 0,
+                    }}
+                  >
+                    {tenants.map(t => (
+                      <option key={t.slug} value={t.slug}>{t.name} ({t.slug})</option>
+                    ))}
+                    <option value="__custom__">+ Custom Venue Slug...</option>
+                  </select>
+
+                  {(editTenantSlug === '__custom__' || !tenants.some(t => t.slug === editTenantSlug)) && (
+                    <input
+                      type="text"
+                      placeholder="Enter custom venue slug (e.g. gamezone)"
+                      value={editCustomSlug}
+                      onChange={(e) => setEditCustomSlug(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '9px 12px',
+                        borderRadius: 8,
+                        background: 'rgba(255,255,255,0.06)',
+                        border: '1px solid rgba(56,189,248,0.4)',
+                        color: '#fff',
+                        fontSize: '0.85rem',
+                        boxSizing: 'border-box',
+                        marginTop: 6,
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => setEditingAdmin(null)}
+                  style={{
+                    flex: 1,
+                    padding: '10px',
+                    borderRadius: 8,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    color: '#fff',
+                    fontSize: '0.82rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  style={{
+                    flex: 1,
+                    padding: '10px',
+                    borderRadius: 8,
+                    border: 'none',
+                    background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                    color: '#fff',
+                    fontWeight: 700,
+                    fontSize: '0.82rem',
+                    cursor: savingEdit ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  {savingEdit ? <Loader2 size={14} className="adm-spin" /> : <Check size={14} />}
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -1945,6 +2195,39 @@ const TenantsPanel = () => {
     navigator.clipboard.writeText(text);
     setCopiedKey(true);
     setTimeout(() => setCopiedKey(false), 2000);
+  };
+
+  // Edit Tenant State
+  const [editingTenant, setEditingTenant] = useState(null);
+  const [editTenantName, setEditTenantName] = useState('');
+  const [editTenantDomain, setEditTenantDomain] = useState('');
+  const [editTenantOwner, setEditTenantOwner] = useState('');
+  const [savingTenantEdit, setSavingTenantEdit] = useState(false);
+
+  const handleStartEditTenant = (tenant) => {
+    setEditingTenant(tenant);
+    setEditTenantName(tenant.name || '');
+    setEditTenantDomain(tenant.customDomain || '');
+    setEditTenantOwner(tenant.ownerEmail || '');
+  };
+
+  const handleSaveEditTenant = async (e) => {
+    e.preventDefault();
+    if (!editingTenant) return;
+    setSavingTenantEdit(true);
+    try {
+      await updateTenant(editingTenant.slug, {
+        name: editTenantName.trim(),
+        customDomain: editTenantDomain.trim() || null,
+        ownerEmail: editTenantOwner.trim().toLowerCase() || null,
+      });
+      setEditingTenant(null);
+      await fetchTenants();
+    } catch (err) {
+      alert(`Failed to update venue: ${err.message}`);
+    } finally {
+      setSavingTenantEdit(false);
+    }
   };
 
   return (
@@ -2343,21 +2626,40 @@ const TenantsPanel = () => {
                       {t.createdAt ? new Date(t.createdAt).toLocaleDateString() : '—'}
                     </td>
                     <td style={{ padding: '12px 10px', textAlign: 'right' }}>
-                      <button
-                        onClick={() => handleRotateKey(t.slug)}
-                        disabled={rotatingSlug === t.slug}
-                        style={{
-                          background: 'rgba(234,179,8,0.1)',
-                          border: '1px solid rgba(234,179,8,0.25)',
-                          color: '#facc15',
-                          borderRadius: 6,
-                          padding: '4px 8px',
-                          fontSize: '0.68rem',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {rotatingSlug === t.slug ? 'Rotating...' : 'Rotate Key'}
-                      </button>
+                      <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                        <button
+                          onClick={() => handleStartEditTenant(t)}
+                          style={{
+                            background: 'rgba(168,85,247,0.1)',
+                            border: '1px solid rgba(168,85,247,0.25)',
+                            color: '#c084fc',
+                            borderRadius: 6,
+                            padding: '4px 8px',
+                            fontSize: '0.68rem',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                          }}
+                        >
+                          <Edit3 size={11} /> Edit
+                        </button>
+                        <button
+                          onClick={() => handleRotateKey(t.slug)}
+                          disabled={rotatingSlug === t.slug}
+                          style={{
+                            background: 'rgba(234,179,8,0.1)',
+                            border: '1px solid rgba(234,179,8,0.25)',
+                            color: '#facc15',
+                            borderRadius: 6,
+                            padding: '4px 8px',
+                            fontSize: '0.68rem',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {rotatingSlug === t.slug ? 'Rotating...' : 'Rotate Key'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -2366,6 +2668,164 @@ const TenantsPanel = () => {
           </div>
         )}
       </div>
+
+      {/* Edit Tenant / Venue Modal */}
+      {editingTenant && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.85)',
+          backdropFilter: 'blur(8px)',
+          zIndex: 9999,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px',
+        }}>
+          <div style={{
+            width: 'min(500px, 100%)',
+            background: '#0d0d14',
+            border: '1px solid rgba(168,85,247,0.3)',
+            borderRadius: 18,
+            padding: '24px',
+            boxShadow: '0 20px 60px rgba(0,0,0,0.9), 0 0 40px rgba(168,85,247,0.15)',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <div>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff', margin: 0 }}>
+                  Edit Venue Settings
+                </h3>
+                <div style={{ fontSize: '0.78rem', color: '#c084fc', marginTop: 2 }}>
+                  Slug: {editingTenant.slug}
+                </div>
+              </div>
+              <button
+                onClick={() => setEditingTenant(null)}
+                style={{
+                  background: 'rgba(255,255,255,0.06)',
+                  border: 'none',
+                  color: '#fff',
+                  borderRadius: 8,
+                  padding: '6px 10px',
+                  cursor: 'pointer',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditTenant} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                  VENUE NAME *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editTenantName}
+                  onChange={(e) => setEditTenantName(e.target.value)}
+                  placeholder="e.g. GameZone Indore"
+                  style={{
+                    width: '100%',
+                    padding: '9px 12px',
+                    borderRadius: 8,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    color: '#fff',
+                    fontSize: '0.85rem',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                  LINKED WEBSITE / CUSTOM DOMAIN
+                </label>
+                <input
+                  type="text"
+                  value={editTenantDomain}
+                  onChange={(e) => setEditTenantDomain(e.target.value)}
+                  placeholder="e.g. gamezoneayan.vercel.app or gamezone.in"
+                  style={{
+                    width: '100%',
+                    padding: '9px 12px',
+                    borderRadius: 8,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    color: '#fff',
+                    fontSize: '0.85rem',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.72rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                  PRIMARY OWNER EMAIL
+                </label>
+                <input
+                  type="email"
+                  value={editTenantOwner}
+                  onChange={(e) => setEditTenantOwner(e.target.value)}
+                  placeholder="e.g. ayanmalaviya10@gmail.com"
+                  style={{
+                    width: '100%',
+                    padding: '9px 12px',
+                    borderRadius: 8,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    color: '#fff',
+                    fontSize: '0.85rem',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => setEditingTenant(null)}
+                  style={{
+                    flex: 1,
+                    padding: '10px',
+                    borderRadius: 8,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    color: '#fff',
+                    fontSize: '0.82rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingTenantEdit}
+                  style={{
+                    flex: 1,
+                    padding: '10px',
+                    borderRadius: 8,
+                    border: 'none',
+                    background: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)',
+                    color: '#fff',
+                    fontWeight: 700,
+                    fontSize: '0.82rem',
+                    cursor: savingTenantEdit ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  {savingTenantEdit ? <Loader2 size={14} className="adm-spin" /> : <Check size={14} />}
+                  Save Venue
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
