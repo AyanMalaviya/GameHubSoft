@@ -1,0 +1,197 @@
+/**
+ * api.js — Base API client for the GameZone REST backend.
+ *
+ * Uses the native fetch API (no extra dependency).
+ * - Reads VITE_API_URL (fallback: http://localhost:8080)
+ * - Reads VITE_TENANT_ID (fallback: "gamezone")
+ * - Reads VITE_API_KEY (optional client API key)
+ * - Attaches X-Tenant-Slug / X-Tenant-ID / X-API-Key header on every request
+ * - On 401 response, signs the user out from Firebase Auth
+ */
+
+import { auth } from './firebase';
+import { signOut } from 'firebase/auth';
+import { getStoredVenueSlug } from '../config/clientConfig';
+
+const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
+const API_KEY = import.meta.env.VITE_API_KEY ?? null;
+
+// ── Core request helper ───────────────────────────────────────────────────────
+
+async function getIdToken() {
+  const user = auth.currentUser;
+  if (!user) return null;
+  try {
+    return await user.getIdToken();
+  } catch {
+    return null;
+  }
+}
+
+async function request(method, path, body = undefined) {
+  const token = await getIdToken();
+  const currentTenant = getStoredVenueSlug();
+
+  const headers = {
+    'Content-Type': 'application/json',
+    'X-Tenant-Slug': currentTenant,
+    'X-Tenant-ID': currentTenant,
+  };
+
+  if (API_KEY) {
+    headers['X-API-Key'] = API_KEY;
+  }
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  // Auto sign-out on 401
+  if (response.status === 401) {
+    console.warn('[api] 401 Unauthorized — signing out');
+    await signOut(auth);
+    throw new Error('Session expired. Please sign in again.');
+  }
+
+  if (!response.ok) {
+    let message = `API error ${response.status}`;
+    try {
+      const json = await response.json();
+      message = json.error?.message ?? json.message ?? message;
+    } catch { /* ignore parse errors */ }
+    throw new Error(message);
+  }
+
+  // 204 No Content
+  if (response.status === 204) return null;
+
+  const json = await response.json();
+  // Unbox standard ApiResponse envelope if present
+  return json.data !== undefined ? json.data : json;
+}
+
+// ── Convenience wrappers ──────────────────────────────────────────────────────
+
+const get   = (path)       => request('GET',    path);
+const post  = (path, body) => request('POST',   path, body);
+const patch = (path, body) => request('PATCH',  path, body);
+const put   = (path, body) => request('PUT',    path, body);
+const del   = (path)       => request('DELETE', path);
+
+// ── Exported named API functions ──────────────────────────────────────────────
+
+// Stations
+export const getStations         = (date)             => get(`/v1/stations${date ? `?date=${encodeURIComponent(date)}` : ''}`);
+export const getStation          = (id)               => get(`/v1/stations/${id}`);
+export const createStation       = (data)             => post('/v1/stations', data);
+export const updateStation       = (id, data)         => patch(`/v1/stations/${id}`, data);
+export const deleteStation       = (id)               => del(`/v1/stations/${id}`);
+export const getStationSlots     = (id, date)         => get(`/v1/stations/${id}/slots${date ? `?date=${encodeURIComponent(date)}` : ''}`);
+export const blockStationSlot    = (id, data)         => post(`/v1/stations/${id}/slots/block`, data);
+export const unblockStationSlot  = (id, data)         => post(`/v1/stations/${id}/slots/unblock`, data);
+
+// Bookings & Slot Concurrency Hold
+export const holdSlot             = (data)             => post('/v1/bookings/hold', data);
+export const createCounterBooking = (data)             => post('/v1/bookings/counter', data);
+export const getBookings          = (params)           => get(`/v1/bookings/my${params ? `?${new URLSearchParams(params)}` : ''}`);
+export const getAllBookings       = ()                 => get('/v1/bookings/all');
+export const createBooking  = (data)      => post('/v1/bookings/hold', data);
+export const updateBooking  = (id, data)  => patch(`/v1/bookings/${id}`, data);
+export const deleteBooking  = (id)        => del(`/v1/bookings/${id}`);
+export const getDigitalPass = (id)        => get(`/v1/bookings/${id}/pass`);
+export const checkInBooking = (id)        => post(`/v1/bookings/${id}/check-in`);
+export const cancelBooking  = (id, reason)=> post(`/v1/bookings/${id}/cancel`, { reason });
+
+// Payments
+export const createPaymentOrder = (data) => post('/v1/bookings/hold', data);
+export const verifyPayment      = (data) => post('/v1/payments/verify', data);
+
+// Points & Loyalty System (Email OTP)
+export const getPointsBalance        = (email)   => get(`/v1/points/balance?email=${encodeURIComponent(email)}`);
+export const getMyPointsTransactions = (email)   => get(`/v1/points/my-transactions?email=${encodeURIComponent(email)}`);
+export const sendPointOtp            = (data)    => post('/v1/points/send-otp', data);
+export const payWithPoints        = (data)    => post('/v1/points/pay', data);
+export const adminCreditPoints    = (data)    => post('/v1/points/admin/credit', data);
+export const getPointsHistory     = (params)  => get(`/v1/points/admin/transactions${params ? `?${new URLSearchParams(params)}` : ''}`);
+
+// Financial Reports & Accounting
+export const getFinancialSummary = () => get('/v1/admin/reports/summary');
+
+export async function downloadReportCsv(type) {
+  const currentTenant = getStoredVenueSlug();
+  const path = type === 'bookings' ? '/v1/admin/reports/bookings.csv' : '/v1/admin/reports/points.csv';
+  const response = await fetch(`${BASE_URL}${path}`, {
+    method: 'GET',
+    headers: {
+      'X-Tenant-Slug': currentTenant,
+      'X-Tenant-ID': currentTenant,
+      ...(API_KEY ? { 'X-API-Key': API_KEY } : {}),
+    },
+  });
+  if (!response.ok) throw new Error('Failed to download report CSV');
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${currentTenant}-${type}-${new Date().toISOString().split('T')[0]}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+}
+
+// Users / Profile
+export const getProfile    = ()      => get('/v1/users/me');
+export const updateProfile = (data)  => put('/v1/users/me', data);
+
+// Master Admin Multi-Tenant Management
+const MASTER_KEY = import.meta.env.VITE_MASTER_ADMIN_KEY ?? 'master_sec_dev_key_change_in_production';
+
+async function masterRequest(method, path, body = undefined) {
+  const headers = {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${MASTER_KEY}`,
+  };
+  const response = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok) {
+    let msg = `API error ${response.status}`;
+    try {
+      const json = await response.json();
+      msg = json.error?.message ?? json.message ?? msg;
+    } catch {}
+    throw new Error(msg);
+  }
+  const json = await response.json();
+  return json.data !== undefined ? json.data : json;
+}
+
+export const listTenants = () => masterRequest('GET', '/v1/tenants');
+export const createTenant = (data) => masterRequest('POST', '/v1/tenants', data);
+export const rotateTenantKey = (slug) => masterRequest('POST', `/v1/tenants/${slug}/rotate-key`);
+export const deactivateTenant = (slug) => masterRequest('DELETE', `/v1/tenants/${slug}`);
+
+// ── Admin Users & Venue Assignment ───────────────────────────────────────────
+export const listAdminUsers = () => masterRequest('GET', '/v1/admin/users');
+export const createAdminUser = (data) => masterRequest('POST', '/v1/admin/users', data);
+export const updateAdminUser = (id, data) => masterRequest('PATCH', `/v1/admin/users/${id}`, data);
+export const deleteAdminUser = (id) => masterRequest('DELETE', `/v1/admin/users/${id}`);
+export const getAdminMe = (email) => get(`/v1/admin/users/me?email=${encodeURIComponent(email)}`);
+
+// ── Named export for the base client config ───
+export const apiClient = {
+  BASE_URL,
+  get TENANT_ID() {
+    return getStoredVenueSlug();
+  },
+  request,
+};

@@ -1,0 +1,17 @@
+# Separate backend repository (managed as its own independent git repo)
+backend/
+
+# Node modules & build artifacts
+node_modules/
+dist/
+dev-dist/
+.vite/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db

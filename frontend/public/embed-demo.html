@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apex Motorsport Lounge — Official Website (Embed Demo)</title>
+  <script src="/client-embed.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #09090b;
+      color: #fafafa;
+      line-height: 1.6;
+    }
+    header {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 18px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(18, 18, 22, 0.8);
+      backdrop-filter: blur(10px);
+    }
+    .logo {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #f59e0b;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hero {
+      max-width: 900px;
+      margin: 80px auto;
+      text-align: center;
+      padding: 0 24px;
+    }
+    .hero h1 {
+      font-size: clamp(2.2rem, 5vw, 3.4rem);
+      font-weight: 800;
+      line-height: 1.15;
+      margin-bottom: 20px;
+      background: linear-gradient(135deg, #fff 0%, #f59e0b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero p {
+      font-size: 1.1rem;
+      color: #a1a1aa;
+      margin-bottom: 36px;
+    }
+    .btn-book {
+      padding: 14px 32px;
+      font-size: 1rem;
+      font-weight: 700;
+      border-radius: 99px;
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #000;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.4);
+      transition: all 0.2s;
+    }
+    .btn-book:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 30px rgba(245, 158, 11, 0.6);
+    }
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-overlay.active {
+      display: flex;
+    }
+    .modal-card {
+      background: #18181b;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 520px;
+      padding: 28px;
+      position: relative;
+    }
+    .modal-close {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      background: none;
+      border: none;
+      color: #71717a;
+      font-size: 1.4rem;
+      cursor: pointer;
+    }
+    .station-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 20px 0;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .station-item {
+      padding: 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .station-item.selected {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.1);
+    }
+    .station-item.occupied {
+      opacity: 0.5;
+      cursor: not-allowed;
+      border-color: #ef4444;
+    }
+    .code-box {
+      margin-top: 40px;
+      background: #121216;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: left;
+      font-family: monospace;
+      font-size: 0.85rem;
+      color: #38bdf8;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">🏁 APEX RACING SIMULATORS</div>
+    <div><button class="btn-book" onclick="openBookingModal()">Book a Rig</button></div>
+  </header>
+
+  <main class="hero">
+    <h1>Professional Motion Simulators in Mumbai</h1>
+    <p>FIA-licensed direct-drive force feedback, hydraulic pedals, and VR triple-screen setups. Embedded powered by GameHubSoft™ Enterprise Engine.</p>
+    <button class="btn-book" onclick="openBookingModal()">⚡ Reserve Simulator Slot</button>
+
+    <div class="code-box">
+      <span style="color:#a1a1aa">// How simple it is to embed on ANY client website:</span><br>
+      &lt;script src="https://cdn.gamehubsoft.com/client-embed.js"&gt;&lt;/script&gt;<br>
+      &lt;script&gt;<br>
+      &nbsp;&nbsp;const client = new BookingClient({ tenantSlug: 'apex-racing' });<br>
+      &nbsp;&nbsp;client.getStations().then(data => renderStations(data));<br>
+      &lt;/script&gt;
+    </div>
+  </main>
+
+  <!-- Embed Modal -->
+  <div class="modal-overlay" id="bookingModal">
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeBookingModal()">&times;</button>
+      <h2 style="font-size:1.25rem; font-weight:700;">Select Simulator Rig</h2>
+      <p style="font-size:0.8rem; color:#a1a1aa; margin-top:4px;">Live availability via GameHubSoft™ REST Engine</p>
+
+      <div class="station-list" id="stationsContainer">
+        <div style="padding:20px; text-align:center; color:#a1a1aa; grid-column: span 2;">Connecting to GameHubSoft backend...</div>
+      </div>
+
+      <div id="bookingAction" style="display:none; margin-top:16px;">
+        <button class="btn-book" style="width:100%; border-radius:10px;" id="confirmBtn" onclick="confirmSlotHold()">Hold 5-Min Slot (₹150)</button>
+      </div>
+
+      <div id="resultMessage" style="margin-top:12px; font-size:0.82rem; text-align:center;"></div>
+    </div>
+  </div>
+
+  <script>
+    const bookingClient = new BookingClient({
+      baseUrl: window.location.origin.includes('localhost') ? 'http://localhost:8080' : window.location.origin,
+      tenantSlug: 'gamezone',
+    });
+
+    let selectedStation = null;
+
+    async function openBookingModal() {
+      document.getElementById('bookingModal').classList.add('active');
+      const container = document.getElementById('stationsContainer');
+      container.innerHTML = '<div style="padding:20px; text-align:center; color:#a1a1aa; grid-column:span 2;">Fetching live stations...</div>';
+
+      try {
+        const data = await bookingClient.getStations();
+        const stations = Array.isArray(data) ? data : (data.stations || []);
+        
+        container.innerHTML = '';
+        stations.slice(0, 8).forEach(s => {
+          const div = document.createElement('div');
+          const isAvail = s.status === 'available';
+          div.className = `station-item ${isAvail ? '' : 'occupied'}`;
+          div.innerHTML = `
+            <div style="font-weight:700; font-size:0.95rem;">${s.name || 'Station ' + s.id}</div>
+            <div style="font-size:0.75rem; color:${isAvail ? '#22c55e' : '#ef4444'}; margin-top:4px;">
+              ${isAvail ? '🟢 Available' : '🔴 Occupied'}
+            </div>
+            <div style="font-size:0.7rem; color:#a1a1aa; margin-top:2px;">₹${s.hourlyRate || 100}/hr</div>
+          `;
+          if (isAvail) {
+            div.onclick = () => selectStation(s, div);
+          }
+          container.appendChild(div);
+        });
+      } catch (err) {
+        container.innerHTML = `
+          <div style="padding:20px; text-align:center; color:#ef4444; grid-column:span 2;">
+            Backend offline or database initializing.<br>
+            <span style="font-size:0.75rem; color:#a1a1aa;">${err.message}</span>
+          </div>
+        `;
+      }
+    }
+
+    function selectStation(station, element) {
+      selectedStation = station;
+      document.querySelectorAll('.station-item').forEach(el => el.classList.remove('selected'));
+      element.classList.add('selected');
+      document.getElementById('bookingAction').style.display = 'block';
+      document.getElementById('confirmBtn').textContent = `Hold 5-Min Slot on ${station.name || 'Station ' + station.id} (₹${station.hourlyRate || 100})`;
+    }
+
+    async function confirmSlotHold() {
+      if (!selectedStation) return;
+      const btn = document.getElementById('confirmBtn');
+      const res = document.getElementById('resultMessage');
+      btn.disabled = true;
+      btn.textContent = 'Acquiring Concurrency Lock...';
+
+      const now = new Date();
+      const startTime = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+      const endTime = new Date(now.getTime() + 70 * 60 * 1000).toISOString();
+
+      try {
+        const hold = await bookingClient.holdSlot({
+          stationId: selectedStation.id,
+          date: now.toISOString().split('T')[0],
+          slot: `${now.getHours()}:00-${now.getHours() + 1}:00`,
+          startTime,
+          endTime,
+          hours: 1,
+          customerName: 'Demo Player',
+          customerEmail: 'player@example.com',
+        });
+
+        res.style.color = '#22c55e';
+        res.innerHTML = `
+          ✅ <strong>5-Minute Slot Lock Acquired!</strong><br>
+          Booking ID: <code>${hold.booking?.id || 'sim-ok'}</code><br>
+          Slot held securely against double-booking.
+        `;
+      } catch (err) {
+        res.style.color = '#ef4444';
+        res.innerHTML = `Lock acquisition error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function closeBookingModal() {
+      document.getElementById('bookingModal').classList.remove('active');
+    }
+  </script>
+</body>
+</html>
