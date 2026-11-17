@@ -18,6 +18,31 @@ import { SUPER_ADMIN_EMAILS, CLIENT_ADMINS } from '../config/rolesConfig';
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 const API_KEY = import.meta.env.VITE_API_KEY ?? null;
 
+// ── Legacy LocalStorage Purge (Ensures 100% Cross-Browser Cloud Consistency) ──
+if (typeof window !== 'undefined' && window.localStorage) {
+  try {
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && (
+        key.startsWith('ghs_local_') ||
+        key.startsWith('ghs_blocked_') ||
+        key.startsWith('ghs_floorplan_') ||
+        key.startsWith('ghs_points_') ||
+        key.startsWith('ghs_bookings_') ||
+        key === 'ghs_portal_user' ||
+        key === 'ghs_superadmin_user' ||
+        key === 'ghs_member_user' ||
+        key === 'ghs_member_role' ||
+        key === 'ghs_member_phone'
+      )) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach(k => localStorage.removeItem(k));
+  } catch {}
+}
+
 // ── Core request helper ───────────────────────────────────────────────────────
 
 async function getIdToken() {
@@ -88,7 +113,7 @@ const del   = (path)       => request('DELETE', path);
 
 // ── Exported named API functions ──────────────────────────────────────────────
 
-// Stations (Multi-Tenant & Local-First Resilient)
+// Stations (Multi-Tenant & Cloud Synchronized across all devices)
 export const getStations = async (date) => {
   const currentTenant = getStoredVenueSlug() || 'gamezone';
   const targetDate = date || new Date().toISOString().split('T')[0];
@@ -117,29 +142,18 @@ export const getStations = async (date) => {
     }
   }
 
-  let localStations = [];
-  try {
-    localStations = JSON.parse(localStorage.getItem(`ghs_local_stations_${currentTenant}`) || '[]');
-  } catch {}
-
-  // Fetch blocked slots for this tenant and date
+  // Fetch blocked slots directly from cloud Firestore
   let blockedSlotsList = [];
-  try {
-    const localBlocked = JSON.parse(localStorage.getItem(`ghs_blocked_slots_${currentTenant}`) || '[]');
-    blockedSlotsList = localBlocked.filter(b => b.date === targetDate);
-  } catch {}
-
   if (db) {
     try {
       const bSnap = await getDocs(collection(db, 'tenants', currentTenant, 'blocked_slots'));
-      const fsBlocked = bSnap.docs.map(d => d.data()).filter(b => b.date === targetDate);
-      blockedSlotsList = [...blockedSlotsList, ...fsBlocked];
+      blockedSlotsList = bSnap.docs.map(d => d.data()).filter(b => b.date === targetDate);
     } catch {}
   }
 
   const map = new Map();
-  // Order: root firestore first, then remote backend, then tenant firestore & local edits take highest precedence!
-  [...firestoreStations, ...backendStations, ...localStations].forEach(st => {
+  // Order: root firestore first, then remote backend, then tenant firestore overrides
+  [...firestoreStations, ...backendStations].forEach(st => {
     if (st && (st.id || st.name || st.stationName)) {
       const id = String(st.id || st.stationNumber || st.name);
       const cleanName = st.name || st.stationName || (typeof st.stationNumber === 'number' ? `Station ${st.stationNumber}` : `Station ${id}`);
@@ -198,7 +212,7 @@ export const createStation = async (data) => {
     if (remote && remote.id) newStation.id = remote.id;
   } catch {}
 
-  // 2. Write to Firestore
+  // 2. Write to Firestore (Cloud Database - synced to all devices)
   if (db) {
     try {
       await setDoc(doc(db, 'tenants', currentTenant, 'stations', String(newStation.id)), newStation, { merge: true });
@@ -207,14 +221,6 @@ export const createStation = async (data) => {
       console.warn('[api] Firestore setDoc station error:', dbErr.message);
     }
   }
-
-  // 3. Cache in localStorage
-  try {
-    const existing = JSON.parse(localStorage.getItem(`ghs_local_stations_${currentTenant}`) || '[]');
-    const filtered = existing.filter(s => String(s.id) !== String(newStation.id));
-    filtered.push(newStation);
-    localStorage.setItem(`ghs_local_stations_${currentTenant}`, JSON.stringify(filtered));
-  } catch {}
 
   return newStation;
 };
@@ -228,7 +234,7 @@ export const updateStation = async (id, data) => {
     await patch(`/v1/stations/${stationId}`, data);
   } catch {}
 
-  // 2. Write to Firestore
+  // 2. Write to Firestore (Cloud Database - synced to all devices)
   if (db) {
     try {
       await setDoc(doc(db, 'tenants', currentTenant, 'stations', stationId), data, { merge: true });
@@ -237,13 +243,6 @@ export const updateStation = async (id, data) => {
       console.warn('[api] Firestore updateDoc station error:', dbErr.message);
     }
   }
-
-  // 3. Update localStorage
-  try {
-    const existing = JSON.parse(localStorage.getItem(`ghs_local_stations_${currentTenant}`) || '[]');
-    const updated = existing.map(s => String(s.id) === stationId ? { ...s, ...data } : s);
-    localStorage.setItem(`ghs_local_stations_${currentTenant}`, JSON.stringify(updated));
-  } catch {}
 
   return { success: true, id: stationId, ...data };
 };
@@ -257,7 +256,7 @@ export const deleteStation = async (id) => {
     await del(`/v1/stations/${stationId}`);
   } catch {}
 
-  // 2. Delete from Firestore
+  // 2. Delete from Firestore (Cloud Database - synced to all devices)
   if (db) {
     try {
       await deleteDoc(doc(db, 'tenants', currentTenant, 'stations', stationId));
@@ -267,13 +266,6 @@ export const deleteStation = async (id) => {
     }
   }
 
-  // 3. Delete from localStorage
-  try {
-    const existing = JSON.parse(localStorage.getItem(`ghs_local_stations_${currentTenant}`) || '[]');
-    const filtered = existing.filter(s => String(s.id) !== stationId);
-    localStorage.setItem(`ghs_local_stations_${currentTenant}`, JSON.stringify(filtered));
-  } catch {}
-
   return { success: true };
 };
 
@@ -281,13 +273,7 @@ export const getFloorplanPositions = async (slug) => {
   const currentTenant = slug || getStoredVenueSlug() || 'gamezone';
   let positions = {};
 
-  // 1. Check localStorage
-  try {
-    const cached = localStorage.getItem(`ghs_floorplan_coords_${currentTenant}`);
-    if (cached) positions = { ...positions, ...JSON.parse(cached) };
-  } catch {}
-
-  // 2. Fetch from Firestore
+  // Fetch directly from Firestore (Cloud Database - synced across all devices)
   if (db) {
     try {
       const snap = await getDoc(doc(db, 'tenants', currentTenant, 'settings', 'floorplan'));
@@ -305,12 +291,7 @@ export const getFloorplanPositions = async (slug) => {
 export const saveFloorplanPositions = async (slug, positions, userEmail) => {
   const currentTenant = slug || getStoredVenueSlug() || 'gamezone';
 
-  // 1. Save to localStorage
-  try {
-    localStorage.setItem(`ghs_floorplan_coords_${currentTenant}`, JSON.stringify(positions));
-  } catch {}
-
-  // 2. Save to Firestore
+  // Save directly to Firestore (Cloud Database - synced across all devices)
   if (db) {
     try {
       await setDoc(doc(db, 'tenants', currentTenant, 'settings', 'floorplan'), {
@@ -329,7 +310,7 @@ export const saveFloorplanPositions = async (slug, positions, userEmail) => {
   return { success: true, positions };
 };
 
-// Slot Management (Multi-Tenant & Local-First Resilient)
+// Slot Management (Multi-Tenant & Cloud Synchronized across all devices)
 const DEFAULT_TIME_SLOTS = [
   '10:00 - 11:00', '11:00 - 12:00', '12:00 - 13:00', '13:00 - 14:00',
   '14:00 - 15:00', '15:00 - 16:00', '16:00 - 17:00', '17:00 - 18:00',
@@ -341,17 +322,8 @@ export const getStationSlots = async (id, date) => {
   const targetDate = date || new Date().toISOString().split('T')[0];
   const stationId = String(id);
 
-  // 1. Collect blocked slots from local storage & Firestore
+  // 1. Collect blocked slots directly from Firestore (Cloud Database)
   let blockedMap = new Map();
-  try {
-    const local = JSON.parse(localStorage.getItem(`ghs_blocked_slots_${currentTenant}`) || '[]');
-    local.forEach(b => {
-      if (String(b.stationId) === stationId && b.date === targetDate) {
-        blockedMap.set(b.slot, b);
-      }
-    });
-  } catch {}
-
   if (db) {
     try {
       const snap = await getDocs(collection(db, 'tenants', currentTenant, 'blocked_slots'));
@@ -366,18 +338,21 @@ export const getStationSlots = async (id, date) => {
     }
   }
 
-  // 2. Collect booked slots from bookings
+  // 2. Collect booked slots directly from Firestore bookings
   let bookedSet = new Set();
-  try {
-    const localBookings = JSON.parse(localStorage.getItem(`ghs_bookings_${currentTenant}`) || '[]');
-    localBookings.forEach(b => {
-      const bDate = b.bookingDate || b.date;
-      if (bDate === targetDate && (String(b.stationId) === stationId || b.stationName === stationId) && b.status !== 'cancelled') {
-        const slots = Array.isArray(b.timeSlots) ? b.timeSlots : (b.timeSlot ? [b.timeSlot] : (b.slot ? [b.slot] : []));
-        slots.forEach(s => bookedSet.add(s));
-      }
-    });
-  } catch {}
+  if (db) {
+    try {
+      const bSnap = await getDocs(collection(db, 'tenants', currentTenant, 'bookings'));
+      bSnap.docs.forEach(docSnap => {
+        const b = docSnap.data();
+        const bDate = b.bookingDate || b.date;
+        if (bDate === targetDate && (String(b.stationId) === stationId || b.stationName === stationId) && b.status !== 'cancelled') {
+          const slots = Array.isArray(b.timeSlots) ? b.timeSlots : (b.timeSlot ? [b.timeSlot] : (b.slot ? [b.slot] : []));
+          slots.forEach(s => bookedSet.add(s));
+        }
+      });
+    } catch {}
+  }
 
   // 3. Try remote backend
   let remoteSlots = null;
@@ -393,10 +368,10 @@ export const getStationSlots = async (id, date) => {
   if (remoteSlots && remoteSlots.length > 0) {
     slots = remoteSlots.map(s => {
       const slotTime = s.slot || s.time || s;
-      const isBlockedLocally = blockedMap.has(slotTime);
-      const isBookedLocally = bookedSet.has(slotTime);
-      const isBlocked = isBlockedLocally || s.isBlocked || s.status === 'blocked';
-      const isBooked = !isBlocked && (isBookedLocally || s.isBooked || s.status === 'booked');
+      const isBlockedInDb = blockedMap.has(slotTime);
+      const isBookedInDb = bookedSet.has(slotTime);
+      const isBlocked = isBlockedInDb || s.isBlocked || s.status === 'blocked';
+      const isBooked = !isBlocked && (isBookedInDb || s.isBooked || s.status === 'booked');
       const status = isBlocked ? 'blocked' : (isBooked ? 'booked' : (s.status || 'available'));
       return {
         ...s,
@@ -404,7 +379,7 @@ export const getStationSlots = async (id, date) => {
         status,
         isBlocked,
         isBooked,
-        reason: isBlockedLocally ? blockedMap.get(slotTime).reason : s.reason,
+        reason: isBlockedInDb ? blockedMap.get(slotTime).reason : s.reason,
       };
     });
   } else {
@@ -447,15 +422,7 @@ export const blockStationSlot = async (id, data) => {
     await post(`/v1/stations/${stationId}/slots/block`, data);
   } catch {}
 
-  // 2. Save in localStorage
-  try {
-    const local = JSON.parse(localStorage.getItem(`ghs_blocked_slots_${currentTenant}`) || '[]');
-    const filtered = local.filter(b => b.id !== slotKey && !(String(b.stationId) === stationId && b.date === targetDate && b.slot === data.slot));
-    filtered.push(blockRecord);
-    localStorage.setItem(`ghs_blocked_slots_${currentTenant}`, JSON.stringify(filtered));
-  } catch {}
-
-  // 3. Save in Firestore
+  // 2. Save directly to Firestore (Cloud Database - synced across all devices)
   if (db) {
     try {
       await setDoc(doc(db, 'tenants', currentTenant, 'blocked_slots', slotKey), blockRecord, { merge: true });
@@ -465,7 +432,7 @@ export const blockStationSlot = async (id, data) => {
     }
   }
 
-  // 4. Dispatch event
+  // 3. Dispatch event
   try {
     window.dispatchEvent(new CustomEvent('slots_updated', { detail: { stationId, date: targetDate } }));
   } catch {}
@@ -484,14 +451,7 @@ export const unblockStationSlot = async (id, data) => {
     await post(`/v1/stations/${stationId}/slots/unblock`, data);
   } catch {}
 
-  // 2. Remove from localStorage
-  try {
-    const local = JSON.parse(localStorage.getItem(`ghs_blocked_slots_${currentTenant}`) || '[]');
-    const filtered = local.filter(b => b.id !== slotKey && !(String(b.stationId) === stationId && b.date === targetDate && b.slot === data.slot));
-    localStorage.setItem(`ghs_blocked_slots_${currentTenant}`, JSON.stringify(filtered));
-  } catch {}
-
-  // 3. Remove from Firestore
+  // 2. Remove directly from Firestore (Cloud Database - synced across all devices)
   if (db) {
     try {
       await deleteDoc(doc(db, 'tenants', currentTenant, 'blocked_slots', slotKey));
@@ -501,7 +461,7 @@ export const unblockStationSlot = async (id, data) => {
     }
   }
 
-  // 4. Dispatch event
+  // 3. Dispatch event
   try {
     window.dispatchEvent(new CustomEvent('slots_updated', { detail: { stationId, date: targetDate } }));
   } catch {}
@@ -525,7 +485,7 @@ export const cancelBooking  = (id, reason)=> post(`/v1/bookings/${id}/cancel`, {
 export const createPaymentOrder = (data) => post('/v1/bookings/hold', data);
 export const verifyPayment      = (data) => post('/v1/payments/verify', data);
 
-// Points & Loyalty System (Email OTP & Dual Firestore/LocalStorage Persistence)
+// Points & Loyalty System (Email OTP & Cloud Synchronized across all devices)
 export const getPointsBalance = async (email) => {
   if (!email) return { balance: 0, pointsBalance: 0 };
   const normalizedEmail = email.trim().toLowerCase();
@@ -536,24 +496,21 @@ export const getPointsBalance = async (email) => {
     const res = await get(`/v1/points/balance?email=${encodeURIComponent(normalizedEmail)}`);
     if (res && (typeof res.pointsBalance === 'number' || typeof res.balance === 'number')) {
       const bal = res.pointsBalance ?? res.balance ?? 0;
-      try { localStorage.setItem(`ghs_points_balance_${normalizedEmail}`, String(bal)); } catch {}
       return { email: normalizedEmail, balance: bal, pointsBalance: bal };
     }
   } catch {}
 
-  // 2. Try Firestore
+  // 2. Fetch directly from Firestore (Cloud Database - synced across all devices)
   if (db) {
     try {
       const snap = await getDoc(doc(db, 'tenants', currentTenant, 'wallets', normalizedEmail));
       if (snap.exists()) {
         const bal = snap.data().balance ?? snap.data().pointsBalance ?? 0;
-        try { localStorage.setItem(`ghs_points_balance_${normalizedEmail}`, String(bal)); } catch {}
         return { email: normalizedEmail, balance: bal, pointsBalance: bal };
       }
       const rootSnap = await getDoc(doc(db, 'wallets', normalizedEmail));
       if (rootSnap.exists()) {
         const bal = rootSnap.data().balance ?? rootSnap.data().pointsBalance ?? 0;
-        try { localStorage.setItem(`ghs_points_balance_${normalizedEmail}`, String(bal)); } catch {}
         return { email: normalizedEmail, balance: bal, pointsBalance: bal };
       }
     } catch (err) {
@@ -561,13 +518,7 @@ export const getPointsBalance = async (email) => {
     }
   }
 
-  // 3. Fallback to localStorage
-  try {
-    const cached = Number(localStorage.getItem(`ghs_points_balance_${normalizedEmail}`) || 0);
-    return { email: normalizedEmail, balance: cached, pointsBalance: cached };
-  } catch {
-    return { email: normalizedEmail, balance: 0, pointsBalance: 0 };
-  }
+  return { email: normalizedEmail, balance: 0, pointsBalance: 0 };
 };
 
 export const getMyPointsTransactions = async (email) => {
@@ -582,7 +533,7 @@ export const getMyPointsTransactions = async (email) => {
     if (res && Array.isArray(res.transactions)) return res.transactions;
   } catch {}
 
-  // 2. Try Firestore
+  // 2. Fetch directly from Firestore (Cloud Database - synced across all devices)
   if (db) {
     try {
       const snap = await getDocs(collection(db, 'tenants', currentTenant, 'point_transactions'));
@@ -594,12 +545,7 @@ export const getMyPointsTransactions = async (email) => {
     } catch {}
   }
 
-  // 3. Fallback to localStorage
-  try {
-    return JSON.parse(localStorage.getItem(`ghs_points_txs_${normalizedEmail}`) || '[]');
-  } catch {
-    return [];
-  }
+  return [];
 };
 
 export const sendPointOtp = (data) => post('/v1/points/send-otp', data).catch(() => ({ success: true, message: 'OTP sent' }));
@@ -637,19 +583,8 @@ export const adminCreditPoints = async (data) => {
     console.warn('[api] adminCreditPoints backend fallback:', err.message);
   }
 
-  // 2. Update localStorage balance & transactions
+  // 2. Update Firestore wallet & point_transactions directly (Cloud Database - synced across all devices)
   let newBalance = pointsToAdd;
-  try {
-    const prevBal = Number(localStorage.getItem(`ghs_points_balance_${normalizedEmail}`) || 0);
-    newBalance = prevBal + pointsToAdd;
-    localStorage.setItem(`ghs_points_balance_${normalizedEmail}`, String(newBalance));
-
-    const localTxs = JSON.parse(localStorage.getItem(`ghs_points_txs_${normalizedEmail}`) || '[]');
-    localTxs.unshift(txRecord);
-    localStorage.setItem(`ghs_points_txs_${normalizedEmail}`, JSON.stringify(localTxs));
-  } catch {}
-
-  // 3. Update Firestore wallet & point_transactions
   if (db) {
     try {
       let currentFsBal = 0;
@@ -657,8 +592,7 @@ export const adminCreditPoints = async (data) => {
         const snap = await getDoc(doc(db, 'tenants', currentTenant, 'wallets', normalizedEmail));
         if (snap.exists()) currentFsBal = snap.data().balance || snap.data().pointsBalance || 0;
       } catch {}
-      const finalBal = currentFsBal + pointsToAdd;
-      newBalance = Math.max(newBalance, finalBal);
+      newBalance = currentFsBal + pointsToAdd;
 
       const walletPayload = {
         email: normalizedEmail,
@@ -679,7 +613,7 @@ export const adminCreditPoints = async (data) => {
     }
   }
 
-  // 4. Dispatch event so UI and Navbar update in real-time
+  // 3. Dispatch event so UI and Navbar update in real-time
   try {
     window.dispatchEvent(new CustomEvent('points_updated', {
       detail: { email: normalizedEmail, newBalance, points: pointsToAdd, tx: txRecord }
@@ -798,9 +732,8 @@ export const listTenants = async () => {
     }
   }
 
-  const localTenants = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
   const map = new Map();
-  [...localTenants, ...firestoreTenants, ...backendTenants].forEach(t => {
+  [...backendTenants, ...firestoreTenants].forEach(t => {
     if (t && t.slug) map.set(t.slug, { ...t, id: t.slug });
   });
 
@@ -837,12 +770,7 @@ export const createTenant = async (data) => {
     }
   }
 
-  const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
-  const filtered = existing.filter(t => t.slug !== slug);
-  filtered.push(newRecord);
-  localStorage.setItem('ghs_local_tenants', JSON.stringify(filtered));
-
-  // Automatically register venue owner as client_admin
+  // Automatically register venue owner as client_admin in cloud Firestore
   if (data.ownerEmail) {
     try {
       await createAdminUser({
@@ -872,10 +800,6 @@ export const updateTenant = async (slug, data) => {
     }
   }
 
-  const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
-  const updated = existing.map(t => (t.slug === slug || t.id === slug) ? { ...t, ...data } : t);
-  localStorage.setItem('ghs_local_tenants', JSON.stringify(updated));
-
   // Automatically register / update venue owner as client_admin if ownerEmail was set
   if (data.ownerEmail) {
     try {
@@ -903,9 +827,6 @@ export const rotateTenantKey = async (slug) => {
   if (db) {
     try { await updateDoc(doc(db, 'tenants', slug), { apiKey: newKey }); } catch {}
   }
-  const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
-  const updated = existing.map(t => t.slug === slug ? { ...t, apiKey: newKey } : t);
-  localStorage.setItem('ghs_local_tenants', JSON.stringify(updated));
   return { slug, apiKey: newKey };
 };
 
@@ -917,12 +838,10 @@ export const deactivateTenant = async (slug) => {
   if (db) {
     try { await deleteDoc(doc(db, 'tenants', slug)); } catch {}
   }
-  const existing = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
-  localStorage.setItem('ghs_local_tenants', JSON.stringify(existing.filter(t => t.slug !== slug)));
   return { success: true };
 };
 
-// ── Admin Users & Venue Assignment ───────────────────────────────────────────
+// ── Admin Users & Venue Assignment (Cloud Synchronized across all devices) ────
 export const listAdminUsers = async () => {
   let backendAdmins = [];
   try {
@@ -940,7 +859,6 @@ export const listAdminUsers = async () => {
     }
   }
 
-  const localAdmins = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
   const map = new Map();
 
   // 1. Seed baseline Super Admins from configuration (guaranteed cross-device consistency)
@@ -972,8 +890,8 @@ export const listAdminUsers = async () => {
     }
   });
 
-  // 3. Merge local, Firestore, and backend records (overriding with newer/explicit details)
-  [...localAdmins, ...firestoreAdmins, ...backendAdmins].forEach(a => {
+  // 3. Merge Firestore and backend records (overriding with cloud details)
+  [...backendAdmins, ...firestoreAdmins].forEach(a => {
     if (a && a.email) {
       const norm = a.email.toLowerCase().trim();
       const existing = map.get(norm) || {};
@@ -981,16 +899,7 @@ export const listAdminUsers = async () => {
     }
   });
 
-  const combined = Array.from(map.values());
-
-  // Cache to device localStorage for offline resilience
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      localStorage.setItem('ghs_local_admins', JSON.stringify(combined));
-    } catch {}
-  }
-
-  return combined;
+  return Array.from(map.values());
 };
 
 export const createAdminUser = async (data) => {
@@ -1017,10 +926,6 @@ export const createAdminUser = async (data) => {
     }
   }
 
-  const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
-  const filtered = existing.filter(a => a.email !== email);
-  filtered.push(newRecord);
-  localStorage.setItem('ghs_local_admins', JSON.stringify(filtered));
   return newRecord;
 };
 
@@ -1032,9 +937,7 @@ export const updateAdminUser = async (id, data) => {
   if (db) {
     try { await setDoc(doc(db, 'admin_users', id), data, { merge: true }); } catch {}
   }
-  const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
-  const updated = existing.map(a => a.id === id || a.email === id ? { ...a, ...data } : a);
-  localStorage.setItem('ghs_local_admins', JSON.stringify(updated));
+
   return { success: true, id, ...data };
 };
 
@@ -1046,8 +949,7 @@ export const deleteAdminUser = async (id) => {
   if (db) {
     try { await deleteDoc(doc(db, 'admin_users', id)); } catch {}
   }
-  const existing = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
-  localStorage.setItem('ghs_local_admins', JSON.stringify(existing.filter(a => a.id !== id && a.email !== id)));
+
   return { success: true };
 };
 

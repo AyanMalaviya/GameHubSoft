@@ -96,42 +96,23 @@ export default function SuperAdminDashboard() {
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [blockReason, setBlockReason] = useState('Routine Maintenance');
 
-  // Monitor Firebase Auth state
+  // Monitor Firebase Auth state directly (synchronized across devices via Firebase Auth)
   useEffect(() => {
-    try {
-      const cached = localStorage.getItem('ghs_superadmin_user');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (SUPER_ADMIN_EMAILS.includes(parsed.email?.toLowerCase().trim())) {
-          setCurrentUser(parsed);
-          setAuthLoading(false);
-        }
-      }
-    } catch {}
-
     const unsub = onAuthStateChanged(auth, async (user) => {
       if (user?.email) {
         const email = user.email.toLowerCase().trim();
         if (SUPER_ADMIN_EMAILS.includes(email)) {
           setCurrentUser(user);
           setAccessDeniedError(null);
-          localStorage.setItem('ghs_superadmin_user', JSON.stringify({
-            uid: user.uid,
-            email: user.email,
-            displayName: user.displayName,
-            photoURL: user.photoURL,
-          }));
         } else {
           // Reject anyone else
           await signOut(auth);
-          localStorage.removeItem('ghs_superadmin_user');
           setCurrentUser(null);
           setAccessDeniedError(
             `Access Denied: Account '${email}' does not have Super Admin rights. Only designated Platform Super Admins can access this console.`
           );
         }
       } else {
-        localStorage.removeItem('ghs_superadmin_user');
         setCurrentUser(null);
       }
       setAuthLoading(false);
@@ -232,7 +213,6 @@ export default function SuperAdminDashboard() {
 
   const handleLogout = async () => {
     await signOut(auth);
-    localStorage.removeItem('ghs_superadmin_user');
     setCurrentUser(null);
     navigate('/');
   };

@@ -87,40 +87,6 @@ export function getUserRole(email) {
     };
   }
 
-  // 4. Check localStorage admin users cache
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      const localAdmins = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
-      const match = localAdmins.find(a => a.email && a.email.toLowerCase().trim() === normalized);
-      if (match) {
-        const isSuper = match.role === 'super_admin';
-        registerDynamicAdmin(normalized, match.role, match.tenantSlug, match.name);
-        return {
-          role: match.role,
-          isSuperAdmin: isSuper,
-          isClientAdmin: !isSuper,
-          allowedTenant: match.tenantSlug,
-          title: isSuper ? 'Platform Super Admin' : `Venue Owner (${match.tenantSlug || 'gamezone'})`,
-          badgeColor: isSuper ? '#ec4899' : '#38bdf8',
-        };
-      }
-
-      const localTenants = JSON.parse(localStorage.getItem('ghs_local_tenants') || '[]');
-      const tenantMatch = localTenants.find(t => t.ownerEmail && t.ownerEmail.toLowerCase().trim() === normalized);
-      if (tenantMatch) {
-        registerDynamicAdmin(normalized, 'client_admin', tenantMatch.slug, tenantMatch.name);
-        return {
-          role: 'client_admin',
-          isSuperAdmin: false,
-          isClientAdmin: true,
-          allowedTenant: tenantMatch.slug,
-          title: `Venue Owner (${tenantMatch.slug})`,
-          badgeColor: '#38bdf8',
-        };
-      }
-    } catch {}
-  }
-
   return {
     role: 'member',
     isSuperAdmin: false,
@@ -139,19 +105,13 @@ export async function resolveUserRole(email) {
     return getUserRole(normalized);
   }
 
-  // Check Firestore admin_users and tenants collections
+  // Check Firestore admin_users and tenants collections directly (synchronized across all devices)
   if (db) {
     try {
       const adminDoc = await getDoc(doc(db, 'admin_users', normalized));
       if (adminDoc.exists()) {
         const data = adminDoc.data();
         registerDynamicAdmin(normalized, data.role || 'client_admin', data.tenantSlug, data.name);
-        if (typeof window !== 'undefined' && window.localStorage) {
-          const localAdmins = JSON.parse(localStorage.getItem('ghs_local_admins') || '[]');
-          const filtered = localAdmins.filter(a => a.email !== normalized);
-          filtered.push({ id: normalized, email: normalized, ...data });
-          localStorage.setItem('ghs_local_admins', JSON.stringify(filtered));
-        }
         return getUserRole(normalized);
       }
 

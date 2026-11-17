@@ -380,13 +380,8 @@ export default function ProfilePage() {
   const loading       = useAuthStore(s => s.loading);
   const navigate      = useNavigate();
 
-  // Multi-tier user resolution: authStore -> Firebase auth.currentUser -> LocalStorage
-  const user = authStoreUser || auth.currentUser || (() => {
-    try {
-      const c = localStorage.getItem('ghs_member_user') || localStorage.getItem('ghs_portal_user') || localStorage.getItem('ghs_superadmin_user');
-      return c ? JSON.parse(c) : null;
-    } catch { return null; }
-  })();
+  // User resolution: authStore -> Firebase auth.currentUser
+  const user = authStoreUser || auth.currentUser || null;
 
   const [profile, setProfile] = useState(null);
   const [profLoading, setPL]  = useState(true);
