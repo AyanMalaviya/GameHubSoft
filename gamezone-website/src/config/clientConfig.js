@@ -113,7 +113,7 @@ export const clientConfig = {
 
   // Support & Contact
   contact: {
-    email: activePreset.ownerEmail || 'support@gamehubsoft.com',
+    email: activePreset.ownerEmail || 'ayanmalaviya111@gmail.com',
     phone: '+91 98765 43210',
     city: activePreset.city,
   },

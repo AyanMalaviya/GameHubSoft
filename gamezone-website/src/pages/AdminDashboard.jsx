@@ -788,7 +788,7 @@ const PointsPanel = ({ adminEmail }) => {
         points: Number(points),
         type,
         description: description.trim() || undefined,
-        adminEmail: adminEmail || 'admin@gamehubsoft.com',
+        adminEmail: adminEmail || 'ayanmalaviya111@gmail.com',
       });
       setSuccessMsg(`Successfully assigned ${points} points to ${email.trim()}! New balance: ${res.customer.newPointsBalance} PTS`);
       setEmail('');

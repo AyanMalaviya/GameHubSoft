@@ -67,7 +67,7 @@ function openRazorpayModal({ key, amount, currency, orderId, name, description, 
       amount,        // in paise
       currency:      currency ?? 'INR',
       order_id:      orderId,
-      name:          name ?? 'GameHubSoft',
+      name:          name ?? 'GameZone',
       description:   description ?? 'Booking Payment',
       prefill: {
         contact: phone ?? '',
@@ -333,7 +333,7 @@ const usePaymentStore = create((set, get) => ({
           amount:      rzpAmount,
           currency:    rzpCurrency,
           orderId:     rzpOrderId,
-          name:        'GameHubSoft',
+          name:        'GameZone',
           description: `${meta.stationName ?? 'Station'} — ${meta.slot ?? ''}`,
           phone,
         });

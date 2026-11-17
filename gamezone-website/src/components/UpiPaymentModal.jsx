@@ -86,7 +86,7 @@ export default function UpiPaymentModal() {
   if (!isOpen) return null;
 
   const amt = context?.amount ?? 0;
-  const label = context?.label ?? 'GameHubSoft Booking';
+  const label = context?.label ?? 'GameZone Booking';
   const slotLabel = fmtSlotLabel(context?.meta?.slot);
   const userEmail = user?.email || context?.meta?.email || '';
   const hasEnoughPoints = userPoints >= amt;
