@@ -1,14 +1,12 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
-  LayoutGrid, Grid3X3, List, MapPin,
-  Zap, Gamepad2, Shield, Clock, Flame, ChevronRight,
-  Filter, Cpu, CheckCircle2, XCircle, Search, HelpCircle,
-  Move, Save, RotateCcw,
-  Sliders, Eye, Edit3, ArrowUp, ArrowDown, ArrowLeft, ArrowRight,
-  Compass, Loader2,
+  LayoutGrid, MapPin, Gamepad2, Search,
+  Move, Save, ArrowUp, ArrowDown, ArrowLeft, ArrowRight,
+  Loader2,
 } from 'lucide-react';
 import useStationsApi from '../hooks/useStationsApi';
 import StationCircle from '../components/StationCircle';
+import StationCard from '../components/StationCard';
 import StationModal from '../components/StationModal';
 import Navbar from '../components/Navbar';
 import { clientConfig, getStoredVenueSlug } from '../config/clientConfig';
@@ -27,16 +25,19 @@ const TYPE_CONFIG = {
   snooker: { label: 'Snooker & Pool', icon: '🎱' },
 };
 
+function isRawId(str) {
+  if (!str || typeof str !== 'string') return true;
+  return str.startsWith('st_') || /^st[_-]/i.test(str) || /^[0-9a-f]{20,}$/i.test(str);
+}
+
 export default function StationLayout() {
   const { stations, isLoading, isError, isLiveConnected } = useStationsApi();
   const [selected, setSelected] = useState(null);
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // ── Layout View Options ──
-  // Default is 'bay' (Floor Plan).
-  // Non-admin viewers are locked to 'bay' (Floor Plan only).
-  const [layoutView, setLayoutView] = useState('bay');
+  // ── Layout Views: ONLY Floor Plan ('bay') and Cards ('grid') ──
+  const [layoutView, setLayoutView] = useState('bay'); // 'bay' | 'grid'
 
   // Custom Theme Accent
   const [themeAccent, setThemeAccent] = useState(clientConfig.accentColor || '#7c3aed');
@@ -46,9 +47,6 @@ export default function StationLayout() {
   // Role resolution: Admin vs Regular Viewer
   const userRole = useMemo(() => getUserRole(user?.email), [user?.email]);
   const isAdmin = Boolean(userRole.isSuperAdmin || userRole.isClientAdmin);
-
-  // Viewers ONLY see Floor Plan ('bay')
-  const activeLayoutView = isAdmin ? layoutView : 'bay';
 
   // ── Floor Plan Coordinates & Repositioning Engine ──
   const [positions, setPositions] = useState({});
@@ -60,31 +58,47 @@ export default function StationLayout() {
 
   const currentVenueSlug = useMemo(() => getStoredVenueSlug() || 'gamezone', []);
 
+  // Clean station display name & unit number helpers
+  const getStationDisplayName = useCallback((s, idx) => {
+    if (!s) return 'Station';
+    if (s.name && !isRawId(s.name)) return s.name;
+    if (s.stationName && !isRawId(s.stationName)) return s.stationName;
+    const cleanNum = (typeof s.stationNumber === 'number' && Number.isFinite(s.stationNumber))
+      ? s.stationNumber
+      : (/^\d+$/).test(String(s.stationNumber || ''))
+        ? Number(s.stationNumber)
+        : (idx != null ? idx + 1 : null);
+    return cleanNum ? `Station ${cleanNum}` : 'Gaming Station';
+  }, []);
+
+  const getStationUnitTag = useCallback((s, idx) => {
+    if (!s) return '';
+    const cleanNum = (typeof s.stationNumber === 'number' && Number.isFinite(s.stationNumber))
+      ? s.stationNumber
+      : (/^\d+$/).test(String(s.stationNumber || ''))
+        ? Number(s.stationNumber)
+        : (idx != null ? idx + 1 : null);
+    return cleanNum ? `#${String(cleanNum).padStart(2, '0')}` : '';
+  }, []);
+
   const sorted = useMemo(() => {
     return [...stations].sort((a, b) => {
-      const numA = (typeof a.stationNumber === 'number' || /^\d+$/.test(String(a.stationNumber || ''))) ? Number(a.stationNumber) : 999;
-      const numB = (typeof b.stationNumber === 'number' || /^\d+$/.test(String(b.stationNumber || ''))) ? Number(b.stationNumber) : 999;
+      const numA = (typeof a.stationNumber === 'number' && Number.isFinite(a.stationNumber))
+        ? a.stationNumber
+        : (/^\d+$/).test(String(a.stationNumber || ''))
+          ? Number(a.stationNumber)
+          : 999;
+      const numB = (typeof b.stationNumber === 'number' && Number.isFinite(b.stationNumber))
+        ? b.stationNumber
+        : (/^\d+$/).test(String(b.stationNumber || ''))
+          ? Number(b.stationNumber)
+          : 999;
       if (numA !== numB) return numA - numB;
-      const nameA = a.name || a.stationName || '';
-      const nameB = b.name || b.stationName || '';
+      const nameA = (!isRawId(a.name) && a.name) || (!isRawId(a.stationName) && a.stationName) || '';
+      const nameB = (!isRawId(b.name) && b.name) || (!isRawId(b.stationName) && b.stationName) || '';
       return nameA.localeCompare(nameB);
     });
   }, [stations]);
-
-  // Clean station display name & unit number helpers
-  const getStationDisplayName = (s) => {
-    if (!s) return 'Station';
-    if (s.name) return s.name;
-    if (s.stationName) return s.stationName;
-    const cleanNum = (typeof s.stationNumber === 'number' || /^\d+$/.test(String(s.stationNumber || ''))) ? s.stationNumber : null;
-    return cleanNum ? `Station ${cleanNum}` : 'Station';
-  };
-
-  const getStationUnitTag = (s) => {
-    if (!s) return '';
-    const cleanNum = (typeof s.stationNumber === 'number' || /^\d+$/.test(String(s.stationNumber || ''))) ? s.stationNumber : null;
-    return cleanNum ? `#${cleanNum}` : '';
-  };
 
   // Extract distinct station types present in the venue
   const stationTypes = useMemo(() => {
@@ -98,30 +112,18 @@ export default function StationLayout() {
 
   // Filter & Search
   const filteredStations = useMemo(() => {
-    return sorted.filter(s => {
+    return sorted.filter((s, idx) => {
       const type = (s.type || s.stationType || '').toLowerCase();
       const matchesFilter = activeFilter === 'all' || type === activeFilter || (activeFilter === 'racing_sim' && type === 'racing');
-      const stationName = (s.name || s.stationName || '').toLowerCase();
+      const cleanName = getStationDisplayName(s, idx).toLowerCase();
       const matchesSearch = !searchQuery ||
-        stationName.includes(searchQuery.toLowerCase()) ||
+        cleanName.includes(searchQuery.toLowerCase()) ||
         (s.specs && s.specs.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (s.currentGame && s.currentGame.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (s.availableGames && s.availableGames.some(g => g.toLowerCase().includes(searchQuery.toLowerCase())));
       return matchesFilter && matchesSearch;
     });
-  }, [sorted, activeFilter, searchQuery]);
-
-  // Group by Zones (for 'zones' view)
-  const groupedZones = useMemo(() => {
-    const groups = {};
-    filteredStations.forEach(s => {
-      const t = (s.type || s.stationType || 'other').toLowerCase();
-      const key = t.includes('racing') ? 'racing_sim' : t;
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(s);
-    });
-    return groups;
-  }, [filteredStations]);
+  }, [sorted, activeFilter, searchQuery, getStationDisplayName]);
 
   const availableCount = stations.filter(s => s.status === 'available').length;
   const occupiedCount  = stations.filter(s => s.status === 'occupied').length;
@@ -140,25 +142,28 @@ export default function StationLayout() {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
 
-      const xStep = cols > 1 ? 78 / (cols - 1) : 0;
-      const yStep = rows > 1 ? 60 / (rows - 1) : 0;
+      const xSpan = cols > 1 ? 78 / (cols - 1) : 0;
+      const ySpan = rows > 1 ? 60 / (rows - 1) : 0;
 
-      const x = cols === 1 ? 50 : Math.round(11 + col * xStep);
-      const y = rows === 1 ? 50 : Math.round(20 + row * yStep);
+      const posX = cols === 1 ? 50 : Math.round(11 + col * xSpan);
+      const posY = rows === 1 ? 50 : Math.round(20 + row * ySpan);
 
-      coords[id] = { x, y };
+      coords[id] = { x: posX, y: posY };
     });
+
     return coords;
   }, []);
 
   useEffect(() => {
     let isMounted = true;
+
     async function loadCoords() {
       if (stations.length === 0) return;
+
       const defaults = calculateDefaultPositions(stations);
       let loaded = {};
 
-      // 1. From local API/storage
+      // 1. From cloud Firestore positions
       try {
         const stored = await getFloorplanPositions(currentVenueSlug);
         if (stored && Object.keys(stored).length > 0) {
@@ -265,11 +270,10 @@ export default function StationLayout() {
     });
   };
 
-  // ── Save Positions to Cloud & Local Cache ──
+  // ── Save Positions to Cloud ──
   const handleSaveFloorplan = async () => {
     setSaveStatus('saving');
     try {
-      // Ensure Firestore user document has role: 'admin' so cloud firestore security rules allow station writes
       if (user?.uid && isAdmin) {
         try {
           const { getUserProfile, createUserProfile } = await import('../hooks/useUserProfile');
@@ -288,7 +292,7 @@ export default function StationLayout() {
 
       await saveFloorplanPositions(currentVenueSlug, positions, user?.email);
 
-      // Also persist to individual station records
+      // Persist to individual station records
       const updatePromises = stations.map(s => {
         const id = String(s.id || s.stationNumber);
         const coords = positions[id];
@@ -308,14 +312,16 @@ export default function StationLayout() {
     }
   };
 
-  const handleStationClick = (station) => {
+  const handleStationClick = (station, index) => {
     const id = String(station.id || station.stationNumber);
     if (isEditMode) {
       setSelectedStationId(id);
       return;
     }
-    const stationIndex = sorted.findIndex(s => (s.stationNumber ?? s.id) === (station.stationNumber ?? station.id));
-    setSelected({ station, stationIndex: stationIndex >= 0 ? stationIndex : 0 });
+    const idx = (typeof index === 'number')
+      ? index
+      : sorted.findIndex(s => (s.stationNumber ?? s.id) === (station.stationNumber ?? station.id));
+    setSelected({ station, stationIndex: idx >= 0 ? idx : 0 });
   };
 
   const selectedStationObj = useMemo(() => {
@@ -339,39 +345,61 @@ export default function StationLayout() {
       <main style={{ flex: 1, position: 'relative', zIndex: 1, padding: '75px clamp(12px,2.5vw,28px) 60px' }}>
         <div style={{ maxWidth: 1200, margin: '0 auto' }}>
 
-          {/* ── Venue Hero Header ── */}
-          <div style={{ textAlign: 'center', marginBottom: 20 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '4px 14px', borderRadius: 99, background: `${themeAccent}1a`, border: `1px solid ${themeAccent}40`, marginBottom: 10 }}>
+          {/* ── Content-First Minimalist Header (Modern Web Guidance) ── */}
+          <div style={{ textAlign: 'center', marginBottom: 22 }}>
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '4px 14px',
+              borderRadius: 99,
+              background: `${themeAccent}14`,
+              border: `1px solid ${themeAccent}33`,
+              marginBottom: 8,
+            }}>
               <span style={{ fontSize: '1rem' }}>{clientConfig.icon}</span>
               <span style={{ fontSize: '0.78rem', fontWeight: 700, color: themeAccent, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
                 {clientConfig.brandName}
               </span>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: isLiveConnected ? '#22c55e' : '#f59e0b', boxShadow: isLiveConnected ? '0 0 8px #22c55e' : 'none' }} title="Live SSE Feed" />
+              <span
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: '50%',
+                  background: isLiveConnected ? '#22c55e' : '#f59e0b',
+                  boxShadow: isLiveConnected ? '0 0 8px #22c55e' : 'none',
+                }}
+                title={isLiveConnected ? 'Live Real-time Feed Connected' : 'Connecting to Live Feed'}
+              />
             </div>
 
-            <h1 style={{ fontSize: 'clamp(1.5rem, 2.8vw, 2.2rem)', fontWeight: 800, color: '#fff', margin: '0 0 6px', letterSpacing: '0.01em' }}>
-              {isAdmin ? 'Arena Floor Plan & Station Availability' : 'Interactive Arena Floor Plan'}
+            <h1 style={{
+              fontSize: 'clamp(1.6rem, 3vw, 2.3rem)',
+              fontWeight: 800,
+              color: '#fff',
+              margin: '0 0 10px',
+              letterSpacing: '-0.02em',
+              fontFamily: "'Rajdhani', sans-serif",
+            }}>
+              Gaming Stations
             </h1>
-            <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.82rem', margin: '0 auto', maxWidth: 580 }}>
-              {clientConfig.tagline} • Click on any battlestation across the arena floor to inspect live status and reserve your slot.
-            </p>
 
-            {/* Live Count Pill */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 12, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'rgba(34,197,94,0.1)', padding: '3px 10px', borderRadius: 99, border: '1px solid rgba(34,197,94,0.25)' }}>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 6px #22c55e' }} />
+            {/* Live Status Pill Strip */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(34,197,94,0.1)', padding: '3px 10px', borderRadius: 99, border: '1px solid rgba(34,197,94,0.22)' }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 6px #22c55e' }} />
                 <span style={{ fontSize: '0.72rem', color: '#4ade80', fontWeight: 700 }}>
-                  {availableCount} Available Now
+                  {availableCount} Available
                 </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'rgba(239,68,68,0.1)', padding: '3px 10px', borderRadius: 99, border: '1px solid rgba(239,68,68,0.25)' }}>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 6px #ef4444' }} />
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(239,68,68,0.1)', padding: '3px 10px', borderRadius: 99, border: '1px solid rgba(239,68,68,0.22)' }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 6px #ef4444' }} />
                 <span style={{ fontSize: '0.72rem', color: '#f87171', fontWeight: 700 }}>
                   {occupiedCount} In-Game
                 </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: `${themeAccent}18`, padding: '3px 10px', borderRadius: 99, border: `1px solid ${themeAccent}33` }}>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: themeAccent, boxShadow: `0 0 6px ${themeAccent}` }} />
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: `${themeAccent}14`, padding: '3px 10px', borderRadius: 99, border: `1px solid ${themeAccent}28` }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: themeAccent, boxShadow: `0 0 6px ${themeAccent}` }} />
                 <span style={{ fontSize: '0.72rem', color: '#fff', fontWeight: 700 }}>
                   {stations.length} Total Battlestations
                 </span>
@@ -379,128 +407,155 @@ export default function StationLayout() {
             </div>
           </div>
 
-          {/* ── Admin Mode Toolbar / View Switcher (ONLY for Admins) ── */}
-          {isAdmin && (
-            <div
-              style={{
-                padding: '10px 16px',
-                borderRadius: 14,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                marginBottom: 16,
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: 12,
-              }}
-            >
-              {/* Left: View Mode Switcher (Admins can audit views) */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.08em', marginRight: 4 }}>
-                  Admin View:
-                </span>
+          {/* ── Unified Controls Bar (View Switcher + Hardware Category Filters + Search) ── */}
+          <div
+            style={{
+              padding: '10px 14px',
+              borderRadius: 14,
+              background: 'rgba(255,255,255,0.02)',
+              border: '1px solid rgba(255,255,255,0.07)',
+              marginBottom: 20,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 12,
+            }}
+          >
+            {/* Left: 2-Way View Switcher (Floor Plan vs Cards) */}
+            <div style={{
+              display: 'inline-flex',
+              background: 'rgba(0,0,0,0.3)',
+              padding: 3,
+              borderRadius: 10,
+              border: '1px solid rgba(255,255,255,0.08)',
+            }}>
+              <button
+                type="button"
+                onClick={() => setLayoutView('bay')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 14px',
+                  borderRadius: 8,
+                  border: 'none',
+                  background: layoutView === 'bay' ? themeAccent : 'transparent',
+                  color: layoutView === 'bay' ? '#fff' : 'rgba(255,255,255,0.6)',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <MapPin size={13} />
+                <span>Floor Plan</span>
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => setLayoutView('bay')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '5px 12px',
-                    borderRadius: 8,
-                    border: layoutView === 'bay' ? `1px solid ${themeAccent}` : '1px solid rgba(255,255,255,0.1)',
-                    background: layoutView === 'bay' ? `${themeAccent}26` : 'transparent',
-                    color: layoutView === 'bay' ? '#fff' : 'rgba(255,255,255,0.6)',
-                    fontSize: '0.74rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <MapPin size={13} color={layoutView === 'bay' ? themeAccent : 'currentColor'} />
-                  <span>Interactive Floor Plan</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setLayoutView('grid')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '5px 12px',
-                    borderRadius: 8,
-                    border: layoutView === 'grid' ? `1px solid ${themeAccent}` : '1px solid rgba(255,255,255,0.1)',
-                    background: layoutView === 'grid' ? `${themeAccent}26` : 'transparent',
-                    color: layoutView === 'grid' ? '#fff' : 'rgba(255,255,255,0.6)',
-                    fontSize: '0.74rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <LayoutGrid size={13} color={layoutView === 'grid' ? themeAccent : 'currentColor'} />
-                  <span>3D Cyber Cards</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setLayoutView('zones')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '5px 12px',
-                    borderRadius: 8,
-                    border: layoutView === 'zones' ? `1px solid ${themeAccent}` : '1px solid rgba(255,255,255,0.1)',
-                    background: layoutView === 'zones' ? `${themeAccent}26` : 'transparent',
-                    color: layoutView === 'zones' ? '#fff' : 'rgba(255,255,255,0.6)',
-                    fontSize: '0.74rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Grid3X3 size={13} color={layoutView === 'zones' ? themeAccent : 'currentColor'} />
-                  <span>Arena Pods</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setLayoutView('table')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '5px 12px',
-                    borderRadius: 8,
-                    border: layoutView === 'table' ? `1px solid ${themeAccent}` : '1px solid rgba(255,255,255,0.1)',
-                    background: layoutView === 'table' ? `${themeAccent}26` : 'transparent',
-                    color: layoutView === 'table' ? '#fff' : 'rgba(255,255,255,0.6)',
-                    fontSize: '0.74rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <List size={13} color={layoutView === 'table' ? themeAccent : 'currentColor'} />
-                  <span>List Table</span>
-                </button>
-              </div>
-
-              {/* Admin Privileges Badge */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '3px 8px', borderRadius: 6, background: '#ec489922', color: '#f472b6', border: '1px solid #ec489944' }}>
-                  ADMIN ACCESS
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={() => setLayoutView('grid')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 14px',
+                  borderRadius: 8,
+                  border: 'none',
+                  background: layoutView === 'grid' ? themeAccent : 'transparent',
+                  color: layoutView === 'grid' ? '#fff' : 'rgba(255,255,255,0.6)',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <LayoutGrid size={13} />
+                <span>Cards Layout</span>
+              </button>
             </div>
-          )}
 
-          {/* ── Floor Plan Admin Control Bar (WHEN IN FLOOR PLAN VIEW) ── */}
-          {activeLayoutView === 'bay' && isAdmin && (
+            {/* Center: Hardware Category Filters */}
+            <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => setActiveFilter('all')}
+                style={{
+                  padding: '5px 12px',
+                  borderRadius: 99,
+                  border: activeFilter === 'all' ? `1px solid ${themeAccent}` : '1px solid rgba(255,255,255,0.08)',
+                  background: activeFilter === 'all' ? `${themeAccent}26` : 'rgba(255,255,255,0.02)',
+                  color: activeFilter === 'all' ? '#fff' : 'rgba(255,255,255,0.6)',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                ⚡ All ({stations.length})
+              </button>
+
+              {stationTypes.map(type => {
+                const conf = TYPE_CONFIG[type] || { label: type.toUpperCase(), icon: '🎮' };
+                const count = stations.filter(s => (s.type || s.stationType || '').toLowerCase() === type).length;
+                const isActive = activeFilter === type;
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => setActiveFilter(type)}
+                    style={{
+                      padding: '5px 12px',
+                      borderRadius: 99,
+                      border: isActive ? `1px solid ${themeAccent}` : '1px solid rgba(255,255,255,0.08)',
+                      background: isActive ? `${themeAccent}26` : 'rgba(255,255,255,0.02)',
+                      color: isActive ? '#fff' : 'rgba(255,255,255,0.6)',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {conf.icon} {conf.label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right: Search Filter */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              background: 'rgba(255,255,255,0.04)',
+              padding: '5px 12px',
+              borderRadius: 8,
+              border: '1px solid rgba(255,255,255,0.08)',
+            }}>
+              <Search size={13} color="rgba(255,255,255,0.4)" />
+              <input
+                type="text"
+                placeholder="Search stations, games..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#fff',
+                  outline: 'none',
+                  fontSize: '0.75rem',
+                  width: 'clamp(130px, 16vw, 190px)',
+                }}
+              />
+            </div>
+          </div>
+
+          {/* ── Floor Plan Admin Movement Bar (WHEN IN FLOOR PLAN VIEW) ── */}
+          {layoutView === 'bay' && isAdmin && (
             <div
               style={{
                 marginBottom: 16,
-                padding: '12px 18px',
+                padding: '10px 16px',
                 borderRadius: 14,
                 background: isEditMode
                   ? 'linear-gradient(90deg, rgba(168,85,247,0.15) 0%, rgba(56,189,248,0.12) 100%)'
@@ -520,207 +575,108 @@ export default function StationLayout() {
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 6,
-                    padding: '7px 14px',
+                    gap: 7,
+                    padding: '6px 14px',
                     borderRadius: 8,
-                    border: 'none',
-                    background: isEditMode ? '#a855f7' : 'rgba(255,255,255,0.08)',
+                    border: isEditMode ? '1px solid #c084fc' : '1px solid rgba(255,255,255,0.15)',
+                    background: isEditMode ? '#a855f7' : 'rgba(255,255,255,0.06)',
                     color: '#fff',
-                    fontSize: '0.76rem',
-                    fontWeight: 800,
+                    fontWeight: 700,
+                    fontSize: '0.75rem',
                     cursor: 'pointer',
-                    boxShadow: isEditMode ? '0 0 15px rgba(168,85,247,0.4)' : 'none',
-                    transition: 'all 0.15s ease',
                   }}
                 >
-                  {isEditMode ? <Eye size={14} /> : <Edit3 size={14} />}
-                  <span>{isEditMode ? 'Exit Move Mode' : 'Move & Position Stations'}</span>
+                  <Move size={13} />
+                  <span>{isEditMode ? 'Exit Move Mode' : 'Move Stations'}</span>
                 </button>
 
                 {isEditMode && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <>
                     <button
                       type="button"
                       onClick={handleAutoAlignGrid}
-                      title="Evenly distribute stations in a clean grid"
                       style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 5,
                         padding: '6px 12px',
                         borderRadius: 8,
-                        background: 'rgba(255,255,255,0.05)',
                         border: '1px solid rgba(255,255,255,0.12)',
-                        color: 'rgba(255,255,255,0.8)',
+                        background: 'rgba(255,255,255,0.04)',
+                        color: '#fff',
                         fontSize: '0.72rem',
                         fontWeight: 600,
                         cursor: 'pointer',
                       }}
                     >
-                      <RotateCcw size={12} />
-                      <span>Grid Layout</span>
+                      Auto-Grid
                     </button>
-
                     <button
                       type="button"
                       onClick={handleAutoAlignCircle}
-                      title="Arrange stations in a futuristic arena circle"
                       style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 5,
                         padding: '6px 12px',
                         borderRadius: 8,
-                        background: 'rgba(255,255,255,0.05)',
                         border: '1px solid rgba(255,255,255,0.12)',
-                        color: 'rgba(255,255,255,0.8)',
+                        background: 'rgba(255,255,255,0.04)',
+                        color: '#fff',
                         fontSize: '0.72rem',
                         fontWeight: 600,
                         cursor: 'pointer',
                       }}
                     >
-                      <Compass size={12} />
-                      <span>Arena Circle</span>
+                      Auto-Circle
                     </button>
-                  </div>
+                  </>
                 )}
               </div>
 
               {/* Save Layout Button & Feedback */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                {saveStatus === 'saved' && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#4ade80', fontSize: '0.74rem', fontWeight: 700 }}>
-                    <CheckCircle2 size={14} />
-                    <span>Coordinates Saved!</span>
-                  </div>
-                )}
-                {saveStatus === 'error' && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#f87171', fontSize: '0.74rem', fontWeight: 700 }}>
-                    <XCircle size={14} />
-                    <span>Save Failed!</span>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleSaveFloorplan}
-                  disabled={saveStatus === 'saving'}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '7px 16px',
-                    borderRadius: 8,
-                    border: 'none',
-                    background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                    color: '#fff',
-                    fontSize: '0.76rem',
-                    fontWeight: 800,
-                    cursor: saveStatus === 'saving' ? 'wait' : 'pointer',
-                    boxShadow: '0 4px 14px rgba(16,185,129,0.35)',
-                    opacity: saveStatus === 'saving' ? 0.7 : 1,
-                  }}
-                >
-                  {saveStatus === 'saving' ? (
-                    <Loader2 size={13} style={{ animation: 'spin 0.8s linear infinite' }} />
-                  ) : (
-                    <Save size={13} />
+              {isEditMode && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  {saveStatus === 'saved' && (
+                    <span style={{ fontSize: '0.72rem', color: '#4ade80', fontWeight: 700 }}>
+                      Positions Saved!
+                    </span>
                   )}
-                  <span>{saveStatus === 'saving' ? 'Saving...' : 'Save Positions'}</span>
-                </button>
-              </div>
+                  {saveStatus === 'error' && (
+                    <span style={{ fontSize: '0.72rem', color: '#f87171', fontWeight: 700 }}>
+                      Save Failed!
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleSaveFloorplan}
+                    disabled={saveStatus === 'saving'}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '6px 14px',
+                      borderRadius: 8,
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                      color: '#fff',
+                      fontWeight: 700,
+                      fontSize: '0.75rem',
+                      cursor: saveStatus === 'saving' ? 'wait' : 'pointer',
+                      opacity: saveStatus === 'saving' ? 0.7 : 1,
+                    }}
+                  >
+                    {saveStatus === 'saving' ? (
+                      <Loader2 size={13} style={{ animation: 'spin 0.8s linear infinite' }} />
+                    ) : (
+                      <Save size={13} />
+                    )}
+                    <span>{saveStatus === 'saving' ? 'Saving...' : 'Save Positions'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
-          {/* ── Search & Filter Controls Bar ── */}
-          <div
-            style={{
-              padding: '10px 16px',
-              borderRadius: 14,
-              background: 'rgba(255,255,255,0.02)',
-              border: '1px solid rgba(255,255,255,0.06)',
-              marginBottom: 18,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 12,
-            }}
-          >
-            {/* Category Chips Filter */}
-            <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => setActiveFilter('all')}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: 99,
-                  border: activeFilter === 'all' ? `1px solid ${themeAccent}` : '1px solid rgba(255,255,255,0.1)',
-                  background: activeFilter === 'all' ? `${themeAccent}26` : 'rgba(255,255,255,0.03)',
-                  color: activeFilter === 'all' ? '#fff' : 'rgba(255,255,255,0.65)',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                ⚡ All Battlestations ({stations.length})
-              </button>
-
-              {stationTypes.map(type => {
-                const conf = TYPE_CONFIG[type] || { label: type.toUpperCase(), icon: '🎮' };
-                const count = stations.filter(s => (s.type || s.stationType || '').toLowerCase() === type).length;
-                const isActive = activeFilter === type;
-                return (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => setActiveFilter(type)}
-                    style={{
-                      padding: '5px 12px',
-                      borderRadius: 99,
-                      border: isActive ? `1px solid ${themeAccent}` : '1px solid rgba(255,255,255,0.1)',
-                      background: isActive ? `${themeAccent}26` : 'rgba(255,255,255,0.03)',
-                      color: isActive ? '#fff' : 'rgba(255,255,255,0.65)',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {conf.icon} {conf.label} ({count})
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Search Filter */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.06)', padding: '5px 12px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)' }}>
-              <Search size={13} color="rgba(255,255,255,0.4)" />
-              <input
-                type="text"
-                placeholder="Search games, specs, units..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#fff',
-                  outline: 'none',
-                  fontSize: '0.76rem',
-                  width: 'clamp(140px, 18vw, 210px)',
-                }}
-              />
-            </div>
-          </div>
-
           {/* ══════════════════════════════════════════════════════════ */}
-          {/* ── VIEW: INTERACTIVE FLOOR PLAN (DEFAULT & FOR VIEWERS) ── */}
+          {/* ── VIEW 1: INTERACTIVE FLOOR PLAN ── */}
           {/* ══════════════════════════════════════════════════════════ */}
-          {activeLayoutView === 'bay' && (
+          {layoutView === 'bay' && (
             <div style={{ position: 'relative' }}>
-
-              {/* Arena Floor Canvas Container */}
               <div
                 ref={canvasRef}
                 onPointerMove={handleCanvasPointerMove}
@@ -742,60 +698,10 @@ export default function StationLayout() {
                   touchAction: isEditMode ? 'none' : 'auto',
                 }}
               >
-                {/* Arena Blueprint Markings: Top Stage Banner */}
+                {/* Blueprint Entrance */}
                 <div style={{
                   position: 'absolute',
                   top: 12,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '4px 18px',
-                  borderRadius: 99,
-                  background: 'rgba(124,58,237,0.12)',
-                  border: '1px solid rgba(124,58,237,0.28)',
-                  color: '#c084fc',
-                  fontSize: '0.68rem',
-                  fontWeight: 800,
-                  letterSpacing: '0.12em',
-                  textTransform: 'uppercase',
-                  pointerEvents: 'none',
-                  zIndex: 2,
-                }}>
-                  <Zap size={12} color="#c084fc" />
-                  <span>Main Arena Display & Stage</span>
-                  <Zap size={12} color="#c084fc" />
-                </div>
-
-                {/* Arena Center Circle Radar */}
-                <div style={{
-                  position: 'absolute',
-                  top: '50%',
-                  left: '50%',
-                  width: 'min(380px, 68%)',
-                  height: 'min(380px, 68%)',
-                  transform: 'translate(-50%, -50%)',
-                  borderRadius: '50%',
-                  border: '1px dashed rgba(124,58,237,0.16)',
-                  pointerEvents: 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  zIndex: 0,
-                }}>
-                  <div style={{
-                    width: '60%',
-                    height: '60%',
-                    borderRadius: '50%',
-                    border: '1px solid rgba(124,58,237,0.08)',
-                  }} />
-                </div>
-
-                {/* Arena Blueprint Markings: Entrance Banner */}
-                <div style={{
-                  position: 'absolute',
-                  bottom: 12,
                   left: '50%',
                   transform: 'translateX(-50%)',
                   display: 'flex',
@@ -816,8 +722,8 @@ export default function StationLayout() {
                   <span>🚪 Arena Entrance & Reception</span>
                 </div>
 
-                {/* Stations Rendered on 2D Floor Plan Canvas */}
-                {filteredStations.map(s => {
+                {/* Stations Rendered on Floor Plan Canvas */}
+                {filteredStations.map((s, idx) => {
                   const id = String(s.id || s.stationNumber);
                   const pos = positions[id] || { x: 50, y: 50 };
                   const isSelected = selectedStationId === id;
@@ -827,12 +733,13 @@ export default function StationLayout() {
                     <StationCircle
                       key={id}
                       station={s}
+                      index={idx}
                       position={pos}
                       isEditMode={isEditMode}
                       isSelected={isSelected}
                       isDragging={isDragging}
                       onPointerDown={handleStationPointerDown}
-                      onClick={handleStationClick}
+                      onClick={() => handleStationClick(s, idx)}
                     />
                   );
                 })}
@@ -997,233 +904,40 @@ export default function StationLayout() {
             </div>
           )}
 
-          {/* ══════════ VIEW 2: 3D CYBER CARDS (ADMIN ONLY) ══════════ */}
-          {activeLayoutView === 'grid' && isAdmin && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 18 }}>
-              {filteredStations.map((s) => {
-                const isOccupied = s.status === 'occupied';
-                return (
-                  <div
-                    key={s.id || s.stationNumber}
-                    onClick={() => handleStationClick(s)}
-                    style={{
-                      background: 'rgba(255,255,255,0.02)',
-                      border: `1px solid ${isOccupied ? 'rgba(239,68,68,0.3)' : `${themeAccent}33`}`,
-                      borderRadius: 16,
-                      padding: '20px',
-                      cursor: 'pointer',
-                      transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                      boxShadow: isOccupied ? 'none' : `0 4px 20px ${themeAccent}12`,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      position: 'relative',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = 'translateY(-4px)';
-                      e.currentTarget.style.borderColor = themeAccent;
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = 'translateY(0)';
-                      e.currentTarget.style.borderColor = isOccupied ? 'rgba(239,68,68,0.3)' : `${themeAccent}33`;
-                    }}
-                  >
-                    <div>
-                      {/* Card Header: Unit & Status */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 800, color: themeAccent, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                          {getStationUnitTag(s) ? `Unit ${getStationUnitTag(s)}` : 'Station'}
-                        </span>
-                        <span
-                          style={{
-                            padding: '3px 8px',
-                            borderRadius: 99,
-                            fontSize: '0.65rem',
-                            fontWeight: 700,
-                            background: isOccupied ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)',
-                            color: isOccupied ? '#f87171' : '#4ade80',
-                            border: `1px solid ${isOccupied ? 'rgba(239,68,68,0.3)' : 'rgba(34,197,94,0.3)'}`,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 4,
-                          }}
-                        >
-                          <span style={{ width: 5, height: 5, borderRadius: '50%', background: isOccupied ? '#ef4444' : '#22c55e' }} />
-                          {isOccupied ? 'IN-GAME' : 'AVAILABLE'}
-                        </span>
-                      </div>
+          {/* ══════════════════════════════════════════════════════════ */}
+          {/* ── VIEW 2: CARDS LAYOUT (Accessible to All Users) ── */}
+          {/* ══════════════════════════════════════════════════════════ */}
+          {layoutView === 'grid' && (
+            <div>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                gap: 18,
+              }}>
+                {filteredStations.map((s, idx) => (
+                  <StationCard
+                    key={s.id || idx}
+                    station={s}
+                    index={idx}
+                    accentColor={themeAccent}
+                    onSelect={() => handleStationClick(s, idx)}
+                  />
+                ))}
+              </div>
 
-                      {/* Station Name & Rate */}
-                      <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>
-                        {getStationDisplayName(s)}
-                      </h3>
-                      <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#fbbf24', marginBottom: 12 }}>
-                        ₹{s.hourlyRate ?? 100} <span style={{ fontSize: '0.68rem', fontWeight: 500, color: 'rgba(255,255,255,0.4)' }}>/ hour</span>
-                      </div>
-
-                      {/* Specs */}
-                      {s.specs && (
-                        <p style={{ fontSize: '0.76rem', color: 'rgba(255,255,255,0.55)', margin: '0 0 14px', lineHeight: 1.4 }}>
-                          {s.specs}
-                        </p>
-                      )}
-
-                      {/* In-Game Now / Active Slot */}
-                      {s.currentGame && (
-                        <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: 8, padding: '6px 10px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <Gamepad2 size={13} color="#f87171" />
-                          <span style={{ fontSize: '0.72rem', color: '#f87171', fontWeight: 600 }}>Playing: {s.currentGame}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Book Now Button */}
-                    <button
-                      type="button"
-                      style={{
-                        width: '100%',
-                        padding: '9px 16px',
-                        borderRadius: 10,
-                        border: 'none',
-                        background: isOccupied ? 'rgba(255,255,255,0.06)' : `linear-gradient(135deg, ${themeAccent} 0%, #0284c7 100%)`,
-                        color: '#fff',
-                        fontWeight: 700,
-                        fontSize: '0.8rem',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 6,
-                        boxShadow: isOccupied ? 'none' : `0 4px 15px ${themeAccent}40`,
-                      }}
-                    >
-                      <span>{isOccupied ? 'View Station Details' : 'Book Session'}</span>
-                      <ChevronRight size={14} />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* ══════════ VIEW 3: ARENA PODS (ADMIN ONLY) ══════════ */}
-          {activeLayoutView === 'zones' && isAdmin && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-              {Object.entries(groupedZones).map(([zoneKey, zoneStations]) => {
-                const conf = TYPE_CONFIG[zoneKey] || { label: zoneKey.toUpperCase(), icon: '🎮' };
-                return (
-                  <div key={zoneKey} style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 18, padding: '24px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18, borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 14 }}>
-                      <span style={{ fontSize: '1.4rem' }}>{conf.icon}</span>
-                      <div>
-                        <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', margin: 0 }}>
-                          {conf.label} Pod ({zoneStations.length} Units)
-                        </h2>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
-                      {zoneStations.map(s => {
-                        const isOccupied = s.status === 'occupied';
-                        return (
-                          <div
-                            key={s.id || s.stationNumber}
-                            onClick={() => handleStationClick(s)}
-                            style={{
-                              padding: '14px',
-                              borderRadius: 12,
-                              background: 'rgba(255,255,255,0.03)',
-                              border: `1px solid ${isOccupied ? 'rgba(239,68,68,0.2)' : 'rgba(255,255,255,0.08)'}`,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                              <span style={{ fontSize: '0.72rem', fontWeight: 700, color: themeAccent }}>{getStationUnitTag(s)}</span>
-                              <span style={{ fontSize: '0.64rem', color: isOccupied ? '#f87171' : '#4ade80', fontWeight: 700 }}>
-                                {isOccupied ? '● IN-GAME' : '● AVAILABLE'}
-                              </span>
-                            </div>
-                            <h4 style={{ fontSize: '0.92rem', fontWeight: 700, color: '#fff', margin: '0 0 6px' }}>{getStationDisplayName(s)}</h4>
-                            <div style={{ fontSize: '0.78rem', color: '#fbbf24', fontWeight: 700 }}>₹{s.hourlyRate}/hr</div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* ══════════ VIEW 4: COMPETITIVE LIST TABLE (ADMIN ONLY) ══════════ */}
-          {activeLayoutView === 'table' && isAdmin && (
-            <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 16, overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.5)' }}>
-                    <th style={{ padding: '12px 16px' }}>Unit #</th>
-                    <th style={{ padding: '12px 16px' }}>Station Name</th>
-                    <th style={{ padding: '12px 16px' }}>Type</th>
-                    <th style={{ padding: '12px 16px' }}>Specs</th>
-                    <th style={{ padding: '12px 16px' }}>Rate</th>
-                    <th style={{ padding: '12px 16px' }}>Status</th>
-                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredStations.map(s => (
-                    <tr
-                      key={s.id || s.stationNumber}
-                      onClick={() => handleStationClick(s)}
-                      style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', cursor: 'pointer', transition: 'background 0.15s ease' }}
-                      onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
-                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                    >
-                      <td style={{ padding: '12px 16px', fontWeight: 800, color: themeAccent }}>
-                        {getStationUnitTag(s) || '—'}
-                      </td>
-                      <td style={{ padding: '12px 16px', fontWeight: 600, color: '#fff' }}>
-                        {getStationDisplayName(s)}
-                      </td>
-                      <td style={{ padding: '12px 16px', color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', fontSize: '0.72rem' }}>
-                        {s.type}
-                      </td>
-                      <td style={{ padding: '12px 16px', color: 'rgba(255,255,255,0.6)', fontSize: '0.72rem', maxWidth: 280 }}>
-                        {s.specs || '—'}
-                      </td>
-                      <td style={{ padding: '12px 16px', fontWeight: 700, color: '#fbbf24' }}>
-                        ₹{s.hourlyRate}/hr
-                      </td>
-                      <td style={{ padding: '12px 16px' }}>
-                        <span style={{
-                          padding: '3px 8px', borderRadius: 99, fontSize: '0.68rem', fontWeight: 700,
-                          background: s.status === 'available' ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
-                          color: s.status === 'available' ? '#4ade80' : '#f87171',
-                        }}>
-                          {s.status.toUpperCase()}
-                        </span>
-                      </td>
-                      <td style={{ padding: '12px 16px', textAlign: 'right' }}>
-                        <button
-                          type="button"
-                          style={{
-                            padding: '5px 12px',
-                            borderRadius: 6,
-                            border: 'none',
-                            background: s.status === 'available' ? themeAccent : 'rgba(255,255,255,0.1)',
-                            color: '#fff',
-                            fontWeight: 700,
-                            fontSize: '0.75rem',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Book
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {filteredStations.length === 0 && (
+                <div style={{
+                  padding: '60px 20px',
+                  textAlign: 'center',
+                  background: 'rgba(255,255,255,0.02)',
+                  borderRadius: 16,
+                  border: '1px solid rgba(255,255,255,0.06)',
+                  color: 'rgba(255,255,255,0.4)',
+                }}>
+                  <Gamepad2 size={36} style={{ margin: '0 auto 10px', opacity: 0.5 }} />
+                  <p style={{ margin: 0, fontSize: '0.88rem' }}>No battlestations match your search or filter.</p>
+                </div>
+              )}
             </div>
           )}
 

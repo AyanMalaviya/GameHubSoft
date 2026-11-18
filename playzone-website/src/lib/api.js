@@ -215,10 +215,14 @@ export const getStation = async (id) => {
 export const createStation = async (data) => {
   const currentTenant = getStoredVenueSlug() || 'gamezone';
   const stationId = data.id || `st_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+  const cleanName = (data.name && !String(data.name).startsWith('st_'))
+    ? data.name
+    : (data.stationNumber ? `Station ${data.stationNumber}` : 'Gaming Station');
   const newStation = {
     id: stationId,
     tenantId: currentTenant,
-    name: data.name,
+    name: cleanName,
+    stationNumber: data.stationNumber || undefined,
     type: data.type || 'ps5',
     hourlyRate: Number(data.hourlyRate) || 100,
     specs: data.specs || null,

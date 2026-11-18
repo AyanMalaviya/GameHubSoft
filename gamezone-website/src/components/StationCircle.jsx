@@ -52,8 +52,14 @@ function getStationIcon(station, isRacing) {
   return <Gamepad2 size={18} />;
 }
 
+function isRawId(str) {
+  if (!str || typeof str !== 'string') return true;
+  return str.startsWith('st_') || /^st[_-]/i.test(str) || /^[0-9a-f]{20,}$/i.test(str);
+}
+
 export default function StationCircle({
   station,
+  index,
   onClick,
   position,
   isEditMode = false,
@@ -67,15 +73,28 @@ export default function StationCircle({
   const key = isRacing ? 'racing' : (isOccupied ? 'occupied' : 'available');
   const s = S[key];
 
-  // Clean name & clean unit number (avoid raw mongo/uuid hashes like st_1739...)
-  const cleanNumber = (typeof station?.stationNumber === 'number' || (/^\d+$/).test(String(station?.stationNumber || '')))
+  // Clean name & clean unit number (strictly avoid raw hashes/IDs like st_1794...)
+  const cleanNumber = (typeof station?.stationNumber === 'number' && Number.isFinite(station.stationNumber))
     ? station.stationNumber
-    : null;
+    : (/^\d+$/).test(String(station?.stationNumber || ''))
+      ? Number(station.stationNumber)
+      : null;
+
   const rawId = String(station?.id || '');
   const idNumberMatch = rawId.match(/^(\d+)$/) || rawId.match(/_(\d+)$/);
-  const fallbackNum = cleanNumber ?? (idNumberMatch ? idNumberMatch[1] : null);
+  const fallbackNum = cleanNumber ?? (idNumberMatch ? idNumberMatch[1] : (index != null ? index + 1 : null));
 
-  const displayName = station?.name || station?.stationName || (fallbackNum ? `Station ${fallbackNum}` : 'Station');
+  const hasCleanName = station?.name && !isRawId(station.name);
+  const hasCleanStationName = station?.stationName && !isRawId(station.stationName);
+  const displayName = hasCleanName
+    ? station.name
+    : hasCleanStationName
+      ? station.stationName
+      : isRacing
+        ? 'Racing Sim'
+        : (fallbackNum ? `Station ${fallbackNum}` : 'Gaming Station');
+
+  const unitTag = fallbackNum != null ? String(fallbackNum).padStart(2, '0') : null;
   const gameLabel = station?.currentGame || (station?.activeSlot && station?.activeGame ? station.activeGame : null);
   const rate = station?.hourlyRate ?? 100;
 
@@ -178,7 +197,7 @@ export default function StationCircle({
         </div>
 
         {/* Small subtle unit tag - only if a clean numeric value exists */}
-        {fallbackNum && (
+        {unitTag && (
           <span style={{
             position: 'absolute',
             bottom: 2,
@@ -188,7 +207,7 @@ export default function StationCircle({
             fontFamily: "'Rajdhani', sans-serif",
             lineHeight: 1,
           }}>
-            #{fallbackNum}
+            #{unitTag}
           </span>
         )}
 

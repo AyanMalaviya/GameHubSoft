@@ -57,12 +57,35 @@ function fmtSlot(slotStr) {
   return `${toAmPm(p.start24)} – ${toAmPm(p.end24)}`;
 }
 
-function getDisplayName(station, isRacing) {
-  if (station?.name) return station.name;
-  if (station?.stationName) return station.stationName;
+function isRawId(str) {
+  if (!str || typeof str !== 'string') return true;
+  return str.startsWith('st_') || /^st[_-]/i.test(str) || /^[0-9a-f]{20,}$/i.test(str);
+}
+
+function getCleanStationNumber(station, stationIndex) {
+  if (typeof station?.stationNumber === 'number' && Number.isFinite(station.stationNumber)) {
+    return station.stationNumber;
+  }
+  if (station?.stationNumber && /^\d+$/.test(String(station.stationNumber))) {
+    return Number(station.stationNumber);
+  }
+  const nameStr = station?.name || station?.stationName || '';
+  if (!isRawId(nameStr)) {
+    const match = nameStr.match(/(\d+)$/);
+    if (match) return Number(match[1]);
+  }
+  if (stationIndex != null && Number.isFinite(Number(stationIndex))) {
+    return Number(stationIndex) + 1;
+  }
+  return null;
+}
+
+function getDisplayName(station, isRacing, stationIndex) {
+  if (station?.name && !isRawId(station.name)) return station.name;
+  if (station?.stationName && !isRawId(station.stationName)) return station.stationName;
   if (isRacing) return 'Racing Simulator';
-  const cleanNum = (typeof station?.stationNumber === 'number' || /^\d+$/.test(String(station?.stationNumber || ''))) ? station.stationNumber : null;
-  return cleanNum ? `Station ${cleanNum}` : 'Station';
+  const cleanNum = getCleanStationNumber(station, stationIndex);
+  return cleanNum ? `Station ${cleanNum}` : 'Gaming Station';
 }
 
 function colorRgb(cfg) {
@@ -303,7 +326,9 @@ export default function StationModal({ station, stationIndex, onClose, onGameUpd
   const isOccupied  = station.status?.toLowerCase() === 'occupied' || !!station.activeSlot;
   const key         = isRacing ? 'racing' : (isOccupied ? 'occupied' : 'available');
   const cfg         = statusConfig[key];
-  const displayName = getDisplayName(station, isRacing);
+  const cleanNum    = getCleanStationNumber(station, stationIndex);
+  const resolvedIndex = stationIndex != null ? Number(stationIndex) : (cleanNum != null ? cleanNum - 1 : 0);
+  const displayName = getDisplayName(station, isRacing, stationIndex);
   const ratePerHour = isRacing ? PRICE_RACING : PRICE_PS5;
   const maxHours    = isRacing ? MAX_HOURS_RACING : MAX_HOURS_PS5;
 
@@ -338,7 +363,6 @@ export default function StationModal({ station, stationIndex, onClose, onGameUpd
   };
 
   const handleConfirmBooking = ({ slotValue, totalAmt, hours }) => {
-    const resolvedIndex = stationIndex != null ? Number(stationIndex) : Number(station.id) - 1;
     openPayment({
       type:   'booking',
       label:  `${displayName} — ${hours} hr${hours > 1 ? 's' : ''}`,
@@ -405,7 +429,7 @@ export default function StationModal({ station, stationIndex, onClose, onGameUpd
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 18, gap: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
                   <div style={{ width: 54, height: 54, borderRadius: '50%', flexShrink: 0, background: cfg.bg, border: `2px solid ${cfg.border}`, boxShadow: `0 0 18px ${cfg.glow}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Rajdhani','Inter',sans-serif", fontWeight: 800, fontSize: '1.25rem', color: '#fff' }}>
-                    {loading ? <Loader2 size={20} color={cfg.color} style={{ animation: 'sm-spin .7s linear infinite' }} /> : String(station.id).padStart(2, '0')}
+                    {loading ? <Loader2 size={20} color={cfg.color} style={{ animation: 'sm-spin .7s linear infinite' }} /> : String(cleanNum != null ? cleanNum : (resolvedIndex + 1)).padStart(2, '0')}
                   </div>
                   <div>
                     <Dialog.Title style={{ fontFamily: "'Rajdhani','Inter',sans-serif", fontWeight: 700, fontSize: '1.18rem', color: '#fff', lineHeight: 1.2, marginBottom: 5 }}>
