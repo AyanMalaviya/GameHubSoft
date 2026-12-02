@@ -254,15 +254,22 @@ export default function SuperAdminDashboard() {
   // Delete Admin
   const handleDeleteAdmin = async (id, email) => {
     const emailNorm = (email || '').toLowerCase().trim();
-    const matchingTenant = tenants.find(t => t.ownerEmail && t.ownerEmail.toLowerCase().trim() === emailNorm);
-    if (matchingTenant) {
-      setActionError(`Cannot delete '${email}'. This account is the registered Venue Owner of '${matchingTenant.name}' (${matchingTenant.slug}). A venue owner cannot be deleted until the venue itself is deleted.`);
+    if (SUPER_ADMIN_EMAILS.includes(emailNorm)) {
+      setActionError(`Root Super Admin '${email}' cannot be deleted.`);
       return;
     }
     if (!window.confirm(`Are you sure you want to revoke admin rights for ${email}?`)) return;
+    setActionError(null);
+    setActionSuccess(null);
     try {
-      await deleteAdminUser(id, email);
-      setActionSuccess(`Revoked admin rights for ${email}`);
+      await deleteAdminUser(id, emailNorm);
+      const ownedTenants = tenants.filter(
+        t => t.ownerEmail && t.ownerEmail.toLowerCase().trim() === emailNorm
+      );
+      for (const t of ownedTenants) {
+        await updateTenant(t.slug, { ownerEmail: null }).catch(() => {});
+      }
+      setActionSuccess(`Deleted admin ${email}`);
       await loadPlatformData();
     } catch (err) {
       setActionError(err.message || 'Failed to delete admin');
@@ -374,7 +381,7 @@ export default function SuperAdminDashboard() {
   };
 
   const handleDeleteTenant = async (tenant) => {
-    if (!window.confirm(`Deactivate website '${tenant.name}' (${tenant.slug})?`)) return;
+    if (!window.confirm(`Permanently delete website '${tenant.name}' (${tenant.slug}) and its stations/bookings?`)) return;
     setActionError(null);
     setActionSuccess(null);
     try {
@@ -1054,10 +1061,10 @@ export default function SuperAdminDashboard() {
                             >
                               {admin.isActive ? 'Disable' : 'Enable'}
                             </button>
-                            {ownerOfVenue ? (
+                            {SUPER_ADMIN_EMAILS.includes(emailNorm) ? (
                               <button
                                 disabled
-                                title={`Protected: Venue Owner of '${ownerOfVenue.name}'. To revoke, delete this venue first.`}
+                                title="Protected: Root Super Admin"
                                 style={{
                                   padding: '4px 7px',
                                   borderRadius: 5,
@@ -1071,12 +1078,12 @@ export default function SuperAdminDashboard() {
                                   gap: 3,
                                 }}
                               >
-                                <Lock size={10} /> Owner
+                                <Lock size={10} /> Root
                               </button>
                             ) : (
                               <button
-                                onClick={() => handleDeleteAdmin(admin.dbId || admin.id, admin.email)}
-                                title="Revoke Admin"
+                                onClick={() => handleDeleteAdmin(admin.dbId || admin.id || admin.email, admin.email)}
+                                title="Delete Admin"
                                 style={{
                                   padding: '4px 7px',
                                   borderRadius: 5,
