@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { UserCircle2, Coins, Home, Gamepad2, Tag } from 'lucide-react';
+import { LayoutDashboard, UserCircle2, Coins, Home, Gamepad2, Tag } from 'lucide-react';
 import useAuthStore from '../store/authStore';
 import WalletPassbookModal from './WalletPassbookModal';
 import { getPointsBalance } from '../lib/api';
+import { getUserRole, canAccessVenuePortal } from '../config/rolesConfig';
+import { getStoredVenueSlug } from '../config/clientConfig';
 
 const PUBLIC_NAV = [
   { label: 'Home',     href: '/' },
@@ -48,7 +50,9 @@ export default function Navbar() {
   const ticking      = useRef(false);
   const location     = useLocation();
   const navigate     = useNavigate();
-  const { user, logout } = useAuthStore();
+  const { user, roleInfo, logout } = useAuthStore();
+  const resolvedRoleInfo = roleInfo || (user?.email ? getUserRole(user.email) : null);
+  const showPortalLink = Boolean(user?.email && canAccessVenuePortal(resolvedRoleInfo, getStoredVenueSlug()));
 
   const [walletOpen, setWalletOpen] = useState(false);
   const [points,     setPoints]    = useState(0);
@@ -125,11 +129,26 @@ export default function Navbar() {
 
           <nav className="navbar-links" aria-label="Primary navigation">
             {PUBLIC_NAV.map(link => (
-              <Link key={link.label} to={link.href}
-                className={`navbar-link${isActive(link.href) ? ' navbar-link-active' : ''}`}>
+              <Link
+                key={link.label}
+                to={link.href}
+                aria-current={isActive(link.href) ? 'page' : undefined}
+                className={`navbar-link${isActive(link.href) ? ' navbar-link-active' : ''}`}
+              >
                 {link.label}<span className="navbar-link-bar" />
               </Link>
             ))}
+
+            {showPortalLink && (
+              <Link
+                to="/portal"
+                aria-current={isActive('/portal') || isActive('/admin') ? 'page' : undefined}
+                className={`navbar-link navbar-link-admin${isActive('/portal') || isActive('/admin') ? ' navbar-link-active' : ''}`}
+                title="Venue Admin Portal"
+              >
+                Portal<span className="navbar-link-bar" />
+              </Link>
+            )}
           </nav>
 
           <div className="navbar-auth">
@@ -149,11 +168,15 @@ export default function Navbar() {
                 {/* Profile Link: Clean, NO email ID (desktop only) */}
                 <Link
                   to="/profile"
+                  aria-current={isActive('/profile') ? 'page' : undefined}
                   className={`navbar-profile-link${isActive('/profile') ? ' navbar-profile-active' : ''}`}
                   title="Profile"
                 >
                   <UserCircle2 size={15} />
                   <span>Profile</span>
+                  {showPortalLink && (
+                    <span className="navbar-admin-badge">{resolvedRoleInfo?.isVenueStaff ? 'STAFF' : 'ADMIN'}</span>
+                  )}
                 </Link>
                 <button
                   className="navbar-btn navbar-btn-ghost navbar-signout-btn"
@@ -214,14 +237,25 @@ export default function Navbar() {
           <span>Pricing</span>
         </Link>
 
-        <button
-          type="button"
-          onClick={() => setWalletOpen(true)}
-          className={`pwa-tab-item${walletOpen ? ' pwa-tab-active' : ''}`}
-        >
-          <Coins size={18} />
-          <span>Wallet</span>
-        </button>
+        {showPortalLink ? (
+          <Link
+            to="/portal"
+            aria-current={isActive('/portal') || isActive('/admin') ? 'page' : undefined}
+            className={`pwa-tab-item pwa-tab-admin${(isActive('/portal') || isActive('/admin')) ? ' pwa-tab-active' : ''}`}
+          >
+            <LayoutDashboard size={18} />
+            <span>Portal</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setWalletOpen(true)}
+            className={`pwa-tab-item${walletOpen ? ' pwa-tab-active' : ''}`}
+          >
+            <Coins size={18} />
+            <span>Wallet</span>
+          </button>
+        )}
 
         {user ? (
           <Link

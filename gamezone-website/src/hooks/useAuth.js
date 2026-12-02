@@ -10,7 +10,8 @@ import {
 import { auth, googleProvider, adminGoogleProvider } from '../lib/firebase';
 import { createUserProfile, getUserProfile, savePhoneNumber } from './useUserProfile';
 import useAuthStore from '../store/authStore';
-import { resolveUserRole } from '../config/rolesConfig';
+import { resolveUserRole, canAccessVenuePortal } from '../config/rolesConfig';
+import { getStoredVenueSlug } from '../config/clientConfig';
 
 // ─── Email login ──────────────────────────────────────────────────────────────
 export async function loginWithEmail(email, password) {
@@ -87,10 +88,11 @@ export async function savePhone(uid, phone) {
 
 // ─── App-level auth listener ──────────────────────────────────────────────────
 export function useAuthListener() {
-  const setUser    = useAuthStore(s => s.setUser);
-  const setRole    = useAuthStore(s => s.setRole);
-  const setPhone   = useAuthStore(s => s.setPhone);
-  const setLoading = useAuthStore(s => s.setLoading);
+  const setUser     = useAuthStore(s => s.setUser);
+  const setRole     = useAuthStore(s => s.setRole);
+  const setRoleInfo = useAuthStore(s => s.setRoleInfo);
+  const setPhone    = useAuthStore(s => s.setPhone);
+  const setLoading  = useAuthStore(s => s.setLoading);
 
   useEffect(() => {
     // Firebase live listener with automatic token refresh (synchronized across devices via Firebase Auth)
@@ -99,6 +101,9 @@ export function useAuthListener() {
         setUser(firebaseUser);
         try {
           const roleInfo = await resolveUserRole(firebaseUser.email);
+          const isAuthorizedForSite = canAccessVenuePortal(roleInfo, getStoredVenueSlug());
+          setRoleInfo(roleInfo);
+
           let prof = null;
           try {
             prof = await getUserProfile(firebaseUser.uid);
@@ -106,8 +111,8 @@ export function useAuthListener() {
             console.warn('[useAuthListener] profile fetch warning:', pErr.message);
           }
 
-          // Synchronize admin role in Firestore so security rules permit writes
-          if (roleInfo.isSuperAdmin || roleInfo.isClientAdmin) {
+          // Synchronize admin role in Firestore only if this account administers THIS venue
+          if (isAuthorizedForSite) {
             try {
               if (!prof) {
                 await createUserProfile(firebaseUser.uid, {
@@ -128,22 +133,24 @@ export function useAuthListener() {
             }
           }
 
-          setRole(prof?.role ?? (roleInfo.isSuperAdmin || roleInfo.isClientAdmin ? 'admin' : null));
+          setRole(isAuthorizedForSite ? 'admin' : (prof?.role === 'admin' ? 'member' : (prof?.role ?? null)));
           setPhone(prof?.phone ?? null);
         } catch (err) {
           console.warn('[useAuthListener] role resolution failed:', err.message);
           setRole(null);
+          setRoleInfo(null);
           setPhone(null);
         }
       } else {
         setUser(null);
         setRole(null);
+        setRoleInfo(null);
         setPhone(null);
       }
       setLoading(false);
     });
     return unsub;
-  }, [setUser, setRole, setPhone, setLoading]);
+  }, [setUser, setRole, setRoleInfo, setPhone, setLoading]);
 }
 
 // ─── Component-local hook ─────────────────────────────────────────────────────

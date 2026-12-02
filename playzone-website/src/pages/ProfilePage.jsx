@@ -14,6 +14,8 @@ import { auth, db } from '../lib/firebase';
 import useAuthStore from '../store/authStore';
 import { getUserProfile } from '../hooks/useUserProfile';
 import useBookings from '../hooks/useBookings';
+import { canAccessVenuePortal, getUserRole } from '../config/rolesConfig';
+import { getStoredVenueSlug } from '../config/clientConfig';
 import Navbar from '../components/Navbar';
 
 const normalizePhone = (raw) => {
@@ -377,12 +379,15 @@ function PasswordSection({ user }) {
 /* ─── Main Page ─── */
 export default function ProfilePage() {
   const authStoreUser = useAuthStore(s => s.user);
+  const roleInfo      = useAuthStore(s => s.roleInfo);
   const loading       = useAuthStore(s => s.loading);
   const logout        = useAuthStore(s => s.logout);
   const navigate      = useNavigate();
 
   // User resolution: authStore -> Firebase auth.currentUser
   const user = authStoreUser || auth.currentUser || null;
+  const resolvedRole = roleInfo || (user?.email ? getUserRole(user.email) : null);
+  const isAuthorizedAdmin = Boolean(user?.email && canAccessVenuePortal(resolvedRole, getStoredVenueSlug()));
 
   const [profile, setProfile] = useState(null);
   const [profLoading, setPL]  = useState(true);
@@ -495,13 +500,39 @@ export default function ProfilePage() {
               }}>{hasPhone ? `📱 ${profile.phone}` : '📱 No phone added'}</span>
               <span style={{
                 fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.06em',
-                background: 'rgba(124,58,237,.12)', color: '#c4b5fd',
-                border: '1px solid rgba(124,58,237,.22)',
+                background: isAuthorizedAdmin ? 'rgba(56,189,248,.14)' : 'rgba(124,58,237,.12)',
+                color: isAuthorizedAdmin ? '#38bdf8' : '#c4b5fd',
+                border: `1px solid ${isAuthorizedAdmin ? 'rgba(56,189,248,.35)' : 'rgba(124,58,237,.22)'}`,
                 borderRadius: 5, padding: '2px 8px',
-              }}>{profile?.role === 'admin' ? '🛡 Admin' : '🎮 Member'}</span>
+              }}>
+                {isAuthorizedAdmin
+                  ? (resolvedRole?.isVenueStaff ? '🛡 Child Admin' : '🛡 Venue Owner')
+                  : '🎮 Member'}
+              </span>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {isAuthorizedAdmin && (
+              <Link
+                to="/portal"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 12px',
+                  borderRadius: 8,
+                  background: 'linear-gradient(135deg, rgba(124,58,237,0.9), rgba(56,189,248,0.85))',
+                  color: '#fff',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                  boxShadow: '0 4px 14px rgba(124,58,237,0.35)',
+                }}
+              >
+                <ShieldCheck size={14} />
+                <span>Venue Portal</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={async () => {

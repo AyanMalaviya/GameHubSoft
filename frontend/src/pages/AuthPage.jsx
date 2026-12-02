@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { loginWithEmail, registerWithEmail, loginWithGoogle } from '../hooks/useAuth';
 import useAuthStore from '../store/authStore';
+import { canAccessVenuePortal, getUserRole } from '../config/rolesConfig';
+import { getStoredVenueSlug } from '../config/clientConfig';
 import GameCaptcha from '../components/GameCaptcha';
 import '../styles/auth.css';
 
@@ -70,6 +72,7 @@ export default function AuthPage() {
   const { mode }    = useParams();
   const navigate    = useNavigate();
   const user        = useAuthStore(s => s.user);
+  const roleInfo    = useAuthStore(s => s.roleInfo);
   const authLoading = useAuthStore(s => s.loading);
 
   const [tab, setTab]                 = useState(mode === 'register' ? 'register' : 'login');
@@ -85,12 +88,19 @@ export default function AuthPage() {
   const [captchaDone, setCaptchaDone] = useState(false);
   const sliderRef = useRef(null);
 
-  // Redirect once logged in — Google users are always verified
+  // Redirect once logged in — route authorized venue admins straight into /portal
   useEffect(() => {
     if (authLoading || !user) return;
     const isGoogle = user.providerData?.some(p => p.providerId === 'google.com');
-    if (isGoogle || user.emailVerified) navigate('/', { replace: true });
-  }, [user, authLoading, navigate]);
+    if (isGoogle || user.emailVerified) {
+      const effectiveRole = roleInfo || getUserRole(user.email);
+      if (canAccessVenuePortal(effectiveRole, getStoredVenueSlug())) {
+        navigate('/portal', { replace: true });
+      } else {
+        navigate('/', { replace: true });
+      }
+    }
+  }, [user, roleInfo, authLoading, navigate]);
 
   useEffect(() => { navigate(`/auth/${tab}`, { replace: true }); }, [tab]); // eslint-disable-line
 
