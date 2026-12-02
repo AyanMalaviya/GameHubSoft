@@ -42,8 +42,7 @@ export default function useBookings(uid) {
 
 /**
  * useAllBookings — admin-only real-time listener for ALL bookings.
- * Includes update + delete helpers. Deletion only touches Firestore —
- * station status is derived live so no Sheets sync is needed.
+ * Includes update + delete helpers directly on Cloud Firestore.
  */
 export function useAllBookings() {
   const [bookings, setBookings] = useState([]);

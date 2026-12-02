@@ -23,18 +23,14 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * googleProvider — for regular member sign-in.
- * NO Sheets scope — members only need basic profile + email.
- * This avoids the scary "See, edit, delete Google Sheets" consent screen.
+ * googleProvider — standard Firebase Google Sign-In for members.
  */
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 /**
- * adminGoogleProvider — for admin sign-in only.
- * Requests the Sheets write scope so the admin can update station
- * status, booked slots, etc. directly from the dashboard.
+ * adminGoogleProvider — Firebase Google Sign-In for venue & platform admins.
+ * Uses standard profile + email scope (Firestore + PostgreSQL backend manage all data).
  */
 export const adminGoogleProvider = new GoogleAuthProvider();
-adminGoogleProvider.addScope('https://www.googleapis.com/auth/spreadsheets');
 adminGoogleProvider.setCustomParameters({ prompt: 'select_account' });

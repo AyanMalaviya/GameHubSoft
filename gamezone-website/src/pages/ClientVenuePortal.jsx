@@ -15,7 +15,7 @@ import {
   getStationSlots, blockStationSlot, unblockStationSlot,
   getAllBookings, checkInBooking, cancelBooking,
   adminCreditPoints, getPointsBalance, downloadReportCsv,
-  createCounterBooking,
+  createCounterBooking, getFinancialSummary,
 } from '../lib/api';
 import Navbar from '../components/Navbar';
 import { clientConfig, getStoredVenueSlug } from '../config/clientConfig';
@@ -84,9 +84,21 @@ export default function ClientVenuePortal() {
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [blockReason, setBlockReason] = useState('Routine Maintenance');
 
-  // Front Desk Check-in / QR modal
+  // Front Desk Check-in / QR modal & Walk-In Counter Booking
   const [viewPassId, setViewPassId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showWalkInForm, setShowWalkInForm] = useState(false);
+  const [walkInStationId, setWalkInStationId] = useState('');
+  const [walkInDate, setWalkInDate] = useState(new Date().toISOString().split('T')[0]);
+  const [walkInSlot, setWalkInSlot] = useState('18:00 - 19:00');
+  const [walkInSlotsList, setWalkInSlotsList] = useState([]);
+  const [walkInName, setWalkInName] = useState('');
+  const [walkInPhone, setWalkInPhone] = useState('');
+  const [walkInGame, setWalkInGame] = useState('');
+  const [savingWalkIn, setSavingWalkIn] = useState(false);
+
+  // Financial Metrics Summary
+  const [financialMetrics, setFinancialMetrics] = useState(null);
 
   // Points Credit Form
   const [creditEmail, setCreditEmail] = useState('');
@@ -155,15 +167,20 @@ export default function ClientVenuePortal() {
     setLoadingData(true);
     setActionError(null);
     try {
-      const [stResp, bkResp] = await Promise.all([
+      const [stResp, bkResp, finResp] = await Promise.all([
         getStations().catch(() => ({ stations: [] })),
         getAllBookings().catch(() => []),
+        getFinancialSummary().catch(() => null),
       ]);
       const stList = Array.isArray(stResp?.stations) ? stResp.stations : Array.isArray(stResp) ? stResp : [];
       setStations(stList);
       setBookings(Array.isArray(bkResp) ? bkResp : []);
+      if (finResp?.metrics) setFinancialMetrics(finResp.metrics);
       if (stList.length > 0 && !selectedStation) {
         setSelectedStation(stList[0]);
+      }
+      if (stList.length > 0 && !walkInStationId) {
+        setWalkInStationId(stList[0].id);
       }
     } catch (err) {
       setActionError(err.message || 'Failed to load venue data');
@@ -173,10 +190,23 @@ export default function ClientVenuePortal() {
   };
 
   useEffect(() => {
-    if (currentUser) {
-      loadVenueData();
-    }
+    if (!currentUser) return;
+    loadVenueData();
+    const timer = setInterval(loadVenueData, 30_000);
+    return () => clearInterval(timer);
   }, [currentUser]);
+
+  // Load slots for Walk-In Counter Booking form
+  useEffect(() => {
+    if (!showWalkInForm || !walkInStationId) return;
+    getStationSlots(walkInStationId, walkInDate)
+      .then((res) => {
+        const avail = (res?.slots || []).filter(s => s.status === 'available');
+        setWalkInSlotsList(avail);
+        if (avail.length > 0) setWalkInSlot(avail[0].slot);
+      })
+      .catch(() => {});
+  }, [showWalkInForm, walkInStationId, walkInDate]);
 
   // Google Login Handler
   const handleGoogleLogin = async () => {
@@ -304,7 +334,11 @@ export default function ClientVenuePortal() {
     try {
       const gameName = busyCurrentGame.trim() || 'Custom Session';
       const customer = busyCustomerName.trim() || 'Walk-in Guest';
-      const startTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const now = new Date();
+      const startTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const durationMinutesMap = { '30 mins': 30, '1 hour': 60, '2 hours': 120 };
+      const mins = durationMinutesMap[busyDuration] || null;
+      const sessionEndAt = mins ? new Date(now.getTime() + mins * 60 * 1000).toISOString() : null;
 
       await updateStation(busyModalStation.id, {
         status: 'occupied',
@@ -313,6 +347,7 @@ export default function ClientVenuePortal() {
         customerPhone: busyCustomerPhone.trim() || undefined,
         sessionStartTime: startTime,
         sessionDuration: busyDuration,
+        sessionEndAt,
       });
 
       setActionSuccess(`Station '${busyModalStation.name}' is now OCCUPIED (${gameName} - ${customer})!`);
@@ -336,11 +371,46 @@ export default function ClientVenuePortal() {
         customerPhone: null,
         sessionStartTime: null,
         sessionDuration: null,
+        sessionEndAt: null,
       });
       setActionSuccess(`Station '${st.name}' is now marked AVAILABLE!`);
       await loadVenueData();
     } catch (err) {
       setActionError(err.message || 'Failed to end session');
+    }
+  };
+
+  // Front Desk: Create Walk-In Counter Booking
+  const handleCreateWalkInBooking = async (e) => {
+    e.preventDefault();
+    if (!walkInStationId || !walkInSlot) return;
+    setSavingWalkIn(true);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const targetStation = stations.find(s => String(s.id) === String(walkInStationId));
+      await createCounterBooking({
+        stationId: walkInStationId,
+        stationName: targetStation?.name || 'Station',
+        hourlyRate: targetStation?.hourlyRate || 100,
+        date: walkInDate,
+        slot: walkInSlot,
+        hours: 1,
+        customerName: walkInName.trim() || 'Walk-In Customer',
+        customerPhone: walkInPhone.trim() || '',
+        game: walkInGame.trim() || '',
+        notes: 'Front Desk Walk-In Booking',
+      });
+      setActionSuccess(`Booked '${targetStation?.name || 'Station'}' for ${walkInSlot} (${walkInDate})`);
+      setWalkInName('');
+      setWalkInPhone('');
+      setWalkInGame('');
+      setShowWalkInForm(false);
+      await loadVenueData();
+    } catch (err) {
+      setActionError(err.message || 'Failed to create walk-in booking');
+    } finally {
+      setSavingWalkIn(false);
     }
   };
 
@@ -668,6 +738,57 @@ export default function ClientVenuePortal() {
             <span>{actionError}</span>
           </div>
         )}
+
+        {/* Dashboard Overview KPIs */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
+          {[
+            {
+              label: 'Available Stations',
+              value: `${stations.filter(s => s.status !== 'occupied').length} / ${stations.length}`,
+              color: '#4ade80',
+              border: 'rgba(34,197,94,0.28)',
+              bg: 'rgba(34,197,94,0.06)',
+            },
+            {
+              label: 'Live In-Game',
+              value: stations.filter(s => s.status === 'occupied').length,
+              color: '#f87171',
+              border: 'rgba(239,68,68,0.28)',
+              bg: 'rgba(239,68,68,0.06)',
+            },
+            {
+              label: "Today's Bookings",
+              value: financialMetrics?.todayBookingsCount ?? bookings.filter(b => b.date === new Date().toISOString().split('T')[0] && b.status !== 'CANCELLED').length,
+              color: '#38bdf8',
+              border: 'rgba(56,189,248,0.28)',
+              bg: 'rgba(56,189,248,0.06)',
+            },
+            {
+              label: 'Total Revenue',
+              value: `₹${(financialMetrics?.totalOnlineRevenueINR ?? bookings.filter(b => b.status === 'CONFIRMED' || b.status === 'COMPLETED').reduce((s, b) => s + Math.round((b.amount || 0) / 100), 0)).toLocaleString('en-IN')}`,
+              color: '#fbbf24',
+              border: 'rgba(234,179,8,0.28)',
+              bg: 'rgba(234,179,8,0.06)',
+            },
+          ].map((kpi) => (
+            <div
+              key={kpi.label}
+              style={{
+                padding: '10px 14px',
+                borderRadius: 10,
+                background: kpi.bg,
+                border: `1px solid ${kpi.border}`,
+              }}
+            >
+              <div style={{ fontSize: '0.64rem', color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 700 }}>
+                {kpi.label}
+              </div>
+              <div style={{ fontSize: '1.18rem', fontWeight: 800, color: kpi.color, marginTop: 3 }}>
+                {kpi.value}
+              </div>
+            </div>
+          ))}
+        </div>
 
         {/* Tabs */}
         <div className="adm-tabs-row" style={{ display: 'flex', gap: 6, borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 8, marginBottom: 18, overflowX: 'auto', whiteSpace: 'nowrap' }}>
@@ -1378,7 +1499,136 @@ export default function ClientVenuePortal() {
                   }}
                 />
               </div>
+
+              <button
+                type="button"
+                onClick={() => setShowWalkInForm(prev => !prev)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  border: '1px solid rgba(124,58,237,0.45)',
+                  background: showWalkInForm ? 'rgba(124,58,237,0.3)' : 'rgba(124,58,237,0.15)',
+                  color: '#c4b5fd',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <Plus size={13} />
+                {showWalkInForm ? 'Close Walk-In Form' : 'New Walk-In Booking'}
+              </button>
             </div>
+
+            {showWalkInForm && (
+              <form
+                onSubmit={handleCreateWalkInBooking}
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: 10,
+                  background: 'rgba(124,58,237,0.08)',
+                  border: '1px solid rgba(124,58,237,0.28)',
+                  marginBottom: 14,
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                  gap: 10,
+                  alignItems: 'end',
+                }}
+              >
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.62rem', color: 'rgba(255,255,255,0.55)', marginBottom: 4 }}>STATION *</label>
+                  <select
+                    value={walkInStationId}
+                    onChange={(e) => setWalkInStationId(e.target.value)}
+                    style={{ width: '100%', padding: '7px 10px', borderRadius: 6, background: '#151324', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', fontSize: '0.74rem' }}
+                  >
+                    {stations.map(s => (
+                      <option key={s.id} value={s.id}>{s.name || `Station ${s.stationNumber}`} (₹{s.hourlyRate}/hr)</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.62rem', color: 'rgba(255,255,255,0.55)', marginBottom: 4 }}>DATE *</label>
+                  <input
+                    type="date"
+                    value={walkInDate}
+                    onChange={(e) => setWalkInDate(e.target.value)}
+                    style={{ width: '100%', padding: '6px 10px', borderRadius: 6, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', fontSize: '0.74rem', boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.62rem', color: 'rgba(255,255,255,0.55)', marginBottom: 4 }}>AVAILABLE SLOT *</label>
+                  <select
+                    value={walkInSlot}
+                    onChange={(e) => setWalkInSlot(e.target.value)}
+                    style={{ width: '100%', padding: '7px 10px', borderRadius: 6, background: '#151324', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', fontSize: '0.74rem' }}
+                  >
+                    {(walkInSlotsList.length > 0 ? walkInSlotsList : [{ slot: walkInSlot }]).map(sl => (
+                      <option key={sl.slot} value={sl.slot}>{sl.slot}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.62rem', color: 'rgba(255,255,255,0.55)', marginBottom: 4 }}>CUSTOMER NAME</label>
+                  <input
+                    type="text"
+                    placeholder="Walk-in Player"
+                    value={walkInName}
+                    onChange={(e) => setWalkInName(e.target.value)}
+                    style={{ width: '100%', padding: '7px 10px', borderRadius: 6, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', fontSize: '0.74rem', boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.62rem', color: 'rgba(255,255,255,0.55)', marginBottom: 4 }}>CUSTOMER PHONE</label>
+                  <input
+                    type="tel"
+                    placeholder="+91 98765 00000"
+                    value={walkInPhone}
+                    onChange={(e) => setWalkInPhone(e.target.value)}
+                    style={{ width: '100%', padding: '7px 10px', borderRadius: 6, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', fontSize: '0.74rem', boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.62rem', color: 'rgba(255,255,255,0.55)', marginBottom: 4 }}>GAME TITLE</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. FC 25, Valorant"
+                    value={walkInGame}
+                    onChange={(e) => setWalkInGame(e.target.value)}
+                    style={{ width: '100%', padding: '7px 10px', borderRadius: 6, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: '#fff', fontSize: '0.74rem', boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingWalkIn || !walkInStationId}
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: 6,
+                    border: 'none',
+                    background: 'linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%)',
+                    color: '#fff',
+                    fontWeight: 700,
+                    fontSize: '0.74rem',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 5,
+                  }}
+                >
+                  {savingWalkIn ? <Loader2 size={13} className="adm-spin" /> : <CheckCircle2 size={13} />}
+                  Confirm Walk-In
+                </button>
+              </form>
+            )}
 
             <div style={{ background: 'rgba(255,255,255,0.02)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.06)', overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.72rem' }}>
@@ -1638,6 +1888,34 @@ export default function ClientVenuePortal() {
                 Venue Accounting & Audit Reports
               </h2>
             </div>
+
+            {financialMetrics && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 16 }}>
+                {[
+                  { label: 'Confirmed Bookings', value: financialMetrics.totalBookings ?? 0, color: '#38bdf8' },
+                  { label: 'Online / Counter Revenue', value: `₹${(financialMetrics.totalOnlineRevenueINR ?? 0).toLocaleString('en-IN')}`, color: '#4ade80' },
+                  { label: 'Counter Points Issued', value: `₹${(financialMetrics.totalCounterCashINR ?? 0).toLocaleString('en-IN')}`, color: '#fbbf24' },
+                  { label: 'Points Redeemed', value: `${financialMetrics.totalPointsRedeemed ?? 0} PTS`, color: '#c084fc' },
+                ].map(item => (
+                  <div
+                    key={item.label}
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 10,
+                      background: 'rgba(255,255,255,0.03)',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.64rem', color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      {item.label}
+                    </div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: item.color, marginTop: 4 }}>
+                      {item.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
               <div

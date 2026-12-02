@@ -6,7 +6,6 @@ import {
   signInWithPopup,
   signOut,
   sendEmailVerification,
-  GoogleAuthProvider,
 } from 'firebase/auth';
 import { auth, googleProvider, adminGoogleProvider } from '../lib/firebase';
 import { createUserProfile, getUserProfile, savePhoneNumber } from './useUserProfile';
@@ -35,7 +34,7 @@ export async function registerWithEmail(email, password, phoneOrName) {
     phone: isPhone ? phoneOrName : '',
   };
 
-  // Write to Firestore only — Users sheet removed
+  // Write to Firestore
   await createUserProfile(cred.user.uid, profile, 'member');
 
   await sendEmailVerification(cred.user);
@@ -54,7 +53,7 @@ export async function loginWithGoogle() {
       name:  result.user.displayName || '',
       phone: '',
     };
-    // Write to Firestore only — Users sheet removed
+    // Write to Firestore
     await createUserProfile(result.user.uid, profile, 'member');
   }
   return result;
@@ -64,10 +63,6 @@ export async function loginWithGoogle() {
 export async function loginWithGoogleAdmin() {
   const result = await signInWithPopup(auth, adminGoogleProvider);
 
-  const credential  = GoogleAuthProvider.credentialFromResult(result);
-  const accessToken = credential?.accessToken ?? null;
-  if (accessToken) useAuthStore.getState().setOauthToken(accessToken);
-
   const existing = await getUserProfile(result.user.uid);
 
   if (!existing) {
@@ -76,7 +71,6 @@ export async function loginWithGoogleAdmin() {
       name:  result.user.displayName || '',
       phone: '',
     };
-    // Write to Firestore only — Users sheet removed
     await createUserProfile(result.user.uid, profile, 'admin');
   } else if (existing.role !== 'admin') {
     const { updateUserProfile } = await import('./useUsers');

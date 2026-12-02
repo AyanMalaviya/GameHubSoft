@@ -67,7 +67,7 @@ function openRazorpayModal({ key, amount, currency, orderId, name, description, 
       amount,        // in paise
       currency:      currency ?? 'INR',
       order_id:      orderId,
-      name:          name ?? 'GameHubSoft',
+      name:          name ?? 'GameZone',
       description:   description ?? 'Booking Payment',
       prefill: {
         contact: phone ?? '',
@@ -178,6 +178,7 @@ const usePaymentStore = create((set, get) => ({
         const today = new Date().toISOString().split('T')[0];
         const holdResp = await holdSlot({
           stationId:     meta.stationId || '00000000-0000-0000-0000-000000000001',
+          stationName:   meta.stationName || '',
           date:          meta.date || today,
           slot:          meta.slot || '18:00-19:00',
           startTime:     meta.startTime || new Date().toISOString(),
@@ -261,6 +262,7 @@ const usePaymentStore = create((set, get) => ({
       const today = new Date().toISOString().split('T')[0];
       const resp = await createCounterBooking({
         stationId: meta.stationId || '00000000-0000-0000-0000-000000000001',
+        stationName: meta.stationName || '',
         date: meta.date || today,
         slot: meta.slot || '18:00-19:00',
         startTime: meta.startTime,
@@ -333,7 +335,7 @@ const usePaymentStore = create((set, get) => ({
           amount:      rzpAmount,
           currency:    rzpCurrency,
           orderId:     rzpOrderId,
-          name:        'GameHubSoft',
+          name:        'GameZone',
           description: `${meta.stationName ?? 'Station'} — ${meta.slot ?? ''}`,
           phone,
         });

@@ -143,9 +143,8 @@ export default function PrivacyPolicy() {
           <h2>4. Data Storage &amp; Security</h2>
           <p>
             Your data is stored in Google Firebase (Firestore &amp; Authentication) hosted on
-            Google Cloud infrastructure with industry-standard encryption at rest and in transit.
-            Station availability data is stored in a Google Sheet accessible only by authorised
-            admin accounts. We do not store payment credentials — UPI transactions are processed
+            Google Cloud infrastructure and Neon PostgreSQL with industry-standard encryption at rest
+            and in transit. We do not store payment credentials — UPI transactions are processed
             externally and only the reference ID is logged.
           </p>
         </div>
@@ -153,8 +152,8 @@ export default function PrivacyPolicy() {
         <div className="gz-legal-section">
           <h2>5. Third-Party Services</h2>
           <ul>
-            <li><strong>Google Firebase</strong> — authentication, database, and hosting.</li>
-            <li><strong>Google Sheets API</strong> — real-time station availability.</li>
+            <li><strong>Google Firebase</strong> — authentication, real-time sync, and hosting.</li>
+            <li><strong>PostgreSQL / Cloud API</strong> — booking ledger, station scheduling, and reporting.</li>
             <li><strong>UPI Payment Apps</strong> — payment processing (PhonePe / GPay / Paytm). We do not control their privacy practices.</li>
           </ul>
         </div>

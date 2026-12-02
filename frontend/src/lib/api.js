@@ -56,6 +56,11 @@ async function getIdToken() {
 }
 
 async function request(method, path, body = undefined) {
+  // Skip localhost backend calls on HTTPS deployments to avoid mixed-content errors
+  if (typeof window !== 'undefined' && window.location.protocol === 'https:' && BASE_URL.includes('localhost')) {
+    throw new Error('Localhost backend not reachable from HTTPS production');
+  }
+
   const token = await getIdToken();
   const currentTenant = getStoredVenueSlug();
 
@@ -159,8 +164,9 @@ export const getStations = async (date) => {
     } catch {}
   }
 
-  // Fetch blocked slots directly from cloud Firestore
+  // Fetch blocked slots & today's bookings directly from cloud Firestore
   let blockedSlotsList = [];
+  let fsBookingsList = [];
   if (db) {
     try {
       const bSnap = await getDocs(collection(db, 'tenants', currentTenant, 'blocked_slots'));
@@ -173,27 +179,72 @@ export const getStations = async (date) => {
         .filter(b => b.date === targetDate && (!b.tenantId || b.tenantId === currentTenant));
       blockedSlotsList = [...blockedSlotsList, ...rootBlocked];
     } catch {}
+    try {
+      const tBookSnap = await getDocs(collection(db, 'tenants', currentTenant, 'bookings'));
+      tBookSnap.docs.forEach(d => {
+        const b = d.data();
+        const bDate = b.date || b.bookingDate || (b.bookedAt ? String(b.bookedAt).slice(0, 10) : null);
+        const stLower = String(b.status || '').toLowerCase();
+        if (bDate === targetDate && (stLower === 'confirmed' || stLower === 'completed' || stLower === 'held')) {
+          fsBookingsList.push(b);
+        }
+      });
+    } catch {}
+    try {
+      const rBookSnap = await getDocs(collection(db, 'bookings'));
+      rBookSnap.docs.forEach(d => {
+        const b = d.data();
+        const bDate = b.date || b.bookingDate || (b.bookedAt ? String(b.bookedAt).slice(0, 10) : null);
+        const stLower = String(b.status || '').toLowerCase();
+        if (bDate === targetDate && (!b.tenantId || b.tenantId === currentTenant) && (stLower === 'confirmed' || stLower === 'completed' || stLower === 'held')) {
+          fsBookingsList.push(b);
+        }
+      });
+    } catch {}
   }
 
+  const nowMs = Date.now();
+  const expiredStationIds = [];
   const map = new Map();
-  // Order: root firestore first, then remote backend, then tenant firestore overrides
+  // Order: root firestore first, then remote backend overrides
   [...firestoreStations, ...backendStations].forEach(st => {
     if (st && (st.id || st.name || st.stationName)) {
       const id = String(st.id || st.stationNumber || st.name);
       const cleanName = st.name || st.stationName || (typeof st.stationNumber === 'number' ? `Station ${st.stationNumber}` : `Station ${id}`);
       const existing = map.get(id) || {};
-      
-      // Collect all blocked slots for this specific station
+
+      // Auto-release timed walk-in sessions whose sessionEndAt timestamp has passed
+      let normalized = { ...existing, ...st };
+      if (normalized.status === 'occupied' && normalized.sessionEndAt) {
+        const endMs = new Date(normalized.sessionEndAt).getTime();
+        if (!Number.isNaN(endMs) && nowMs >= endMs) {
+          normalized = {
+            ...normalized,
+            status: 'available',
+            currentGame: null,
+            currentCustomer: null,
+            customerPhone: null,
+            sessionStartTime: null,
+            sessionDuration: null,
+            sessionEndAt: null,
+          };
+          expiredStationIds.push(id);
+        }
+      }
+
+      // Collect all blocked slots & booked slots for this station
       const stBlocked = blockedSlotsList
         .filter(b => String(b.stationId) === id)
         .map(b => b.slot);
-      
-      const existingBooked = Array.isArray(st.bookedSlots) ? st.bookedSlots : (Array.isArray(existing.bookedSlots) ? existing.bookedSlots : []);
-      const mergedBooked = Array.from(new Set([...existingBooked, ...stBlocked]));
+      const stFsBooked = fsBookingsList
+        .filter(b => String(b.stationId) === id && b.slot)
+        .map(b => b.slot);
+
+      const existingBooked = Array.isArray(normalized.bookedSlots) ? normalized.bookedSlots : [];
+      const mergedBooked = Array.from(new Set([...existingBooked, ...stFsBooked, ...stBlocked]));
 
       map.set(id, {
-        ...existing,
-        ...st,
+        ...normalized,
         id,
         name: cleanName,
         stationName: cleanName,
@@ -202,6 +253,23 @@ export const getStations = async (date) => {
       });
     }
   });
+
+  // Self-heal expired manual sessions quietly in Firestore if signed in
+  if (expiredStationIds.length > 0 && db && auth.currentUser) {
+    expiredStationIds.forEach(stId => {
+      const clearPayload = {
+        status: 'available',
+        currentGame: null,
+        currentCustomer: null,
+        customerPhone: null,
+        sessionStartTime: null,
+        sessionDuration: null,
+        sessionEndAt: null,
+      };
+      setDoc(doc(db, 'stations', stId), clearPayload, { merge: true }).catch(() => {});
+      setDoc(doc(db, 'tenants', currentTenant, 'stations', stId), clearPayload, { merge: true }).catch(() => {});
+    });
+  }
 
   const merged = Array.from(map.values());
   return { stations: merged };
@@ -415,19 +483,30 @@ export const getStationSlots = async (id, date) => {
     }
   }
 
-  // 2. Collect booked slots directly from Firestore bookings
+  // 2. Collect booked slots directly from Firestore bookings (root + tenant)
+  const normSlotKey = (s) => String(s || '').replace(/\s+/g, '');
   let bookedSet = new Set();
+  let bookedInfoMap = new Map();
   if (db) {
-    try {
-      const bSnap = await getDocs(collection(db, 'tenants', currentTenant, 'bookings'));
-      bSnap.docs.forEach(docSnap => {
+    const collectBookingSnap = (snap) => {
+      snap.docs.forEach(docSnap => {
         const b = docSnap.data();
-        const bDate = b.bookingDate || b.date;
-        if (bDate === targetDate && (String(b.stationId) === stationId || b.stationName === stationId) && b.status !== 'cancelled') {
+        const bDate = b.bookingDate || b.date || (b.bookedAt ? String(b.bookedAt).slice(0, 10) : null);
+        const stLower = String(b.status || '').toLowerCase();
+        if (bDate === targetDate && (!b.tenantId || b.tenantId === currentTenant) && (String(b.stationId) === stationId || b.stationName === stationId) && stLower !== 'cancelled' && stLower !== 'expired') {
           const slots = Array.isArray(b.timeSlots) ? b.timeSlots : (b.timeSlot ? [b.timeSlot] : (b.slot ? [b.slot] : []));
-          slots.forEach(s => bookedSet.add(s));
+          slots.forEach(s => {
+            bookedSet.add(normSlotKey(s));
+            bookedInfoMap.set(normSlotKey(s), b);
+          });
         }
       });
+    };
+    try {
+      collectBookingSnap(await getDocs(collection(db, 'tenants', currentTenant, 'bookings')));
+    } catch {}
+    try {
+      collectBookingSnap(await getDocs(collection(db, 'bookings')));
     } catch {}
   }
 
@@ -446,7 +525,7 @@ export const getStationSlots = async (id, date) => {
     slots = remoteSlots.map(s => {
       const slotTime = s.slot || s.time || s;
       const isBlockedInDb = blockedMap.has(slotTime);
-      const isBookedInDb = bookedSet.has(slotTime);
+      const isBookedInDb = bookedSet.has(normSlotKey(slotTime));
       const isBlocked = isBlockedInDb || s.isBlocked || s.status === 'blocked';
       const isBooked = !isBlocked && (isBookedInDb || s.isBooked || s.status === 'booked');
       const status = isBlocked ? 'blocked' : (isBooked ? 'booked' : (s.status || 'available'));
@@ -456,19 +535,21 @@ export const getStationSlots = async (id, date) => {
         status,
         isBlocked,
         isBooked,
+        customerName: s.customerName || bookedInfoMap.get(normSlotKey(slotTime))?.customerName,
         reason: isBlockedInDb ? blockedMap.get(slotTime).reason : s.reason,
       };
     });
   } else {
     slots = DEFAULT_TIME_SLOTS.map(time => {
       const isBlocked = blockedMap.has(time);
-      const isBooked = !isBlocked && bookedSet.has(time);
+      const isBooked = !isBlocked && bookedSet.has(normSlotKey(time));
       const status = isBlocked ? 'blocked' : (isBooked ? 'booked' : 'available');
       return {
         slot: time,
         status,
         isBlocked,
         isBooked,
+        customerName: isBooked ? bookedInfoMap.get(normSlotKey(time))?.customerName : undefined,
         reason: isBlocked ? (blockedMap.get(time).reason || 'Maintenance') : undefined,
       };
     });
@@ -550,17 +631,303 @@ export const unblockStationSlot = async (id, data) => {
   return { success: true };
 };
 
-// Bookings & Slot Concurrency Hold
-export const holdSlot             = (data)             => post('/v1/bookings/hold', data);
-export const createCounterBooking = (data)             => post('/v1/bookings/counter', data);
-export const getBookings          = (params)           => get(`/v1/bookings/my${params ? `?${new URLSearchParams(params)}` : ''}`);
-export const getAllBookings       = ()                 => get('/v1/bookings/all');
-export const createBooking  = (data)      => post('/v1/bookings/hold', data);
-export const updateBooking  = (id, data)  => patch(`/v1/bookings/${id}`, data);
-export const deleteBooking  = (id)        => del(`/v1/bookings/${id}`);
-export const getDigitalPass = (id)        => get(`/v1/bookings/${id}/pass`);
-export const checkInBooking = (id)        => post(`/v1/bookings/${id}/check-in`);
-export const cancelBooking  = (id, reason)=> post(`/v1/bookings/${id}/cancel`, { reason });
+// Helper: write a normalized booking doc to Cloud Firestore
+async function writeBookingToFirestore(bookingRecord) {
+  if (!db || !bookingRecord?.id) return;
+  const tenant = bookingRecord.tenantId || getStoredVenueSlug() || 'gamezone';
+  try {
+    await setDoc(doc(db, 'bookings', String(bookingRecord.id)), bookingRecord, { merge: true });
+  } catch (err) {
+    console.warn('[api] Firestore root booking write:', err.message);
+  }
+  try {
+    await setDoc(doc(db, 'tenants', tenant, 'bookings', String(bookingRecord.id)), bookingRecord, { merge: true });
+  } catch {}
+}
+
+function normalizeBookingRow(raw, stationNameMap = new Map()) {
+  const amountPaise = typeof raw.amountPaise === 'number'
+    ? raw.amountPaise
+    : ((raw.station || raw.startTime)
+        ? Number(raw.amount || 0)
+        : Math.round(Number(raw.amount || 0) * 100));
+  const stId = String(raw.stationId || '');
+  const stName = raw.station?.name || raw.stationName || stationNameMap.get(stId) || (stId ? `Station ${stId}` : 'Station');
+  const statusUpper = String(raw.status || 'CONFIRMED').toUpperCase();
+  const dateStr = raw.date || raw.bookingDate || (raw.bookedAt ? String(raw.bookedAt).slice(0, 10) : new Date().toISOString().split('T')[0]);
+  return {
+    ...raw,
+    id: String(raw.id),
+    stationId: stId,
+    station: raw.station || { name: stName },
+    stationName: stName,
+    date: dateStr,
+    slot: raw.slot || '',
+    customerName: raw.customerName || raw.name || 'Customer',
+    customerEmail: raw.customerEmail || raw.email || '',
+    customerPhone: raw.customerPhone || raw.phone || '',
+    amount: amountPaise,
+    amountRupees: Math.round(amountPaise / 100),
+    paymentMethod: raw.paymentMethod || (raw.txnId?.startsWith('PTS') ? 'POINTS' : raw.txnId?.startsWith('COUNTER') ? 'COUNTER' : 'UPI'),
+    status: statusUpper,
+    createdAt: raw.createdAt || raw.bookedAt || new Date().toISOString(),
+  };
+}
+
+// Bookings & Slot Concurrency Hold (Backend REST + Cloud Firestore Resilient Sync)
+export const holdSlot = async (data) => {
+  const res = await post('/v1/bookings/hold', data);
+  const booking = res?.booking || res;
+  if (booking?.id) {
+    const rupees = Math.round(Number(booking.amount || 0) / 100);
+    await writeBookingToFirestore({
+      id: booking.id,
+      tenantId: getStoredVenueSlug() || 'gamezone',
+      stationId: String(booking.stationId || data.stationId),
+      stationName: data.stationName || '',
+      date: booking.date || data.date,
+      slot: booking.slot || data.slot,
+      hours: data.hours ?? 1,
+      customerName: data.customerName || 'Player',
+      customerEmail: data.customerEmail || '',
+      customerPhone: data.customerPhone || '',
+      uid: data.userId || auth.currentUser?.uid || null,
+      game: data.game || '',
+      amount: rupees,
+      amountPaise: Number(booking.amount || rupees * 100),
+      paymentMethod: 'ONLINE',
+      status: booking.status || 'HELD',
+      bookedAt: new Date().toISOString(),
+    });
+  }
+  return res;
+};
+
+export const createCounterBooking = async (data) => {
+  const currentTenant = getStoredVenueSlug() || 'gamezone';
+  const targetDate = data.date || new Date().toISOString().split('T')[0];
+
+  try {
+    const res = await post('/v1/bookings/counter', data);
+    const remoteBooking = res?.booking || res;
+    if (remoteBooking?.id) {
+      const amountRupees = Math.round(Number(remoteBooking.amount || 0) / 100);
+      await writeBookingToFirestore({
+        id: remoteBooking.id,
+        tenantId: currentTenant,
+        stationId: String(remoteBooking.stationId || data.stationId),
+        stationName: data.stationName || '',
+        date: remoteBooking.date || targetDate,
+        slot: remoteBooking.slot || data.slot,
+        hours: data.hours ?? 1,
+        customerName: data.customerName || 'Counter Customer',
+        customerEmail: data.customerEmail || '',
+        customerPhone: data.customerPhone || '',
+        uid: data.userId || auth.currentUser?.uid || null,
+        game: data.game || '',
+        amount: amountRupees,
+        amountPaise: Number(remoteBooking.amount || amountRupees * 100),
+        paymentMethod: 'COUNTER',
+        status: 'confirmed',
+        bookedAt: new Date().toISOString(),
+      });
+    }
+    return res;
+  } catch (err) {
+    // Cloud Firestore fallback when backend API is unavailable (e.g., static Vercel deployment)
+    const bookingId = `bk_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const st = await getStation(data.stationId).catch(() => null);
+    const hours = Number(data.hours) || 1;
+    const rate = Number(data.hourlyRate ?? st?.hourlyRate) || 100;
+    const amountRupees = Math.round(rate * hours);
+    const fsRecord = {
+      id: bookingId,
+      txnId: `COUNTER-${bookingId.slice(-6).toUpperCase()}`,
+      tenantId: currentTenant,
+      stationId: String(data.stationId),
+      stationName: data.stationName || st?.name || `Station ${data.stationId}`,
+      date: targetDate,
+      bookingDate: targetDate,
+      slot: data.slot,
+      hours,
+      customerName: data.customerName || 'Walk-In Customer',
+      customerEmail: data.customerEmail || '',
+      customerPhone: data.customerPhone || '',
+      uid: data.userId || auth.currentUser?.uid || null,
+      game: data.game || '',
+      notes: data.notes || 'Pay at Counter (Cash/UPI at venue)',
+      amount: amountRupees,
+      amountPaise: amountRupees * 100,
+      paymentMethod: 'COUNTER',
+      status: 'confirmed',
+      bookedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+    };
+    await writeBookingToFirestore(fsRecord);
+    return {
+      booking: {
+        ...fsRecord,
+        amount: fsRecord.amountPaise,
+        status: 'CONFIRMED',
+      },
+      message: 'Booking confirmed! Pay at counter upon arrival.',
+    };
+  }
+};
+
+export const getBookings = async (params) => {
+  const currentTenant = getStoredVenueSlug() || 'gamezone';
+  try {
+    const res = await get(`/v1/bookings/my${params ? `?${new URLSearchParams(params)}` : ''}`);
+    if (Array.isArray(res) && res.length > 0) return res;
+  } catch {}
+
+  if (db) {
+    const uid = params?.userId || auth.currentUser?.uid;
+    const email = (params?.email || auth.currentUser?.email || '').toLowerCase();
+    const list = [];
+    try {
+      const snap = await getDocs(collection(db, 'bookings'));
+      snap.docs.forEach(d => {
+        const b = { id: d.id, ...d.data() };
+        if ((!b.tenantId || b.tenantId === currentTenant) && ((uid && (b.uid === uid || b.userId === uid)) || (email && (b.customerEmail || '').toLowerCase() === email))) {
+          list.push(normalizeBookingRow(b));
+        }
+      });
+    } catch {}
+    return list;
+  }
+  return [];
+};
+
+export const getAllBookings = async () => {
+  const currentTenant = getStoredVenueSlug() || 'gamezone';
+  const stationMap = new Map();
+  try {
+    const { stations } = await getStations();
+    stations.forEach(s => stationMap.set(String(s.id), s.name || s.stationName));
+  } catch {}
+
+  let backendList = [];
+  try {
+    const res = await get('/v1/bookings/all');
+    if (Array.isArray(res)) backendList = res;
+  } catch {}
+
+  const fsList = [];
+  if (db) {
+    try {
+      const tSnap = await getDocs(collection(db, 'tenants', currentTenant, 'bookings'));
+      tSnap.docs.forEach(d => fsList.push(normalizeBookingRow({ id: d.id, ...d.data() }, stationMap)));
+    } catch {}
+    try {
+      const rSnap = await getDocs(collection(db, 'bookings'));
+      rSnap.docs.forEach(d => {
+        const b = d.data();
+        if (!b.tenantId || b.tenantId === currentTenant) {
+          fsList.push(normalizeBookingRow({ id: d.id, ...b }, stationMap));
+        }
+      });
+    } catch {}
+  }
+
+  const map = new Map();
+  fsList.forEach(b => map.set(String(b.id), b));
+  backendList.forEach(b => map.set(String(b.id), normalizeBookingRow(b, stationMap)));
+
+  return Array.from(map.values()).sort(
+    (a, b) => new Date(b.createdAt || b.bookedAt || 0) - new Date(a.createdAt || a.bookedAt || 0)
+  );
+};
+
+export const createBooking = (data) => createCounterBooking(data);
+export const updateBooking = async (id, data) => {
+  const currentTenant = getStoredVenueSlug() || 'gamezone';
+  try { await patch(`/v1/bookings/${id}`, data); } catch {}
+  if (db) {
+    await setDoc(doc(db, 'bookings', String(id)), data, { merge: true }).catch(() => {});
+    await setDoc(doc(db, 'tenants', currentTenant, 'bookings', String(id)), data, { merge: true }).catch(() => {});
+  }
+  return { success: true, id, ...data };
+};
+export const deleteBooking = async (id) => {
+  const currentTenant = getStoredVenueSlug() || 'gamezone';
+  try { await del(`/v1/bookings/${id}`); } catch {}
+  if (db) {
+    await deleteDoc(doc(db, 'bookings', String(id))).catch(() => {});
+    await deleteDoc(doc(db, 'tenants', currentTenant, 'bookings', String(id))).catch(() => {});
+  }
+  return { success: true };
+};
+
+export const getDigitalPass = async (id) => {
+  try {
+    return await get(`/v1/bookings/${id}/pass`);
+  } catch (err) {
+    const currentTenant = getStoredVenueSlug() || 'gamezone';
+    if (db) {
+      let bData = null;
+      try {
+        const tSnap = await getDoc(doc(db, 'tenants', currentTenant, 'bookings', String(id)));
+        if (tSnap.exists()) bData = { id: tSnap.id, ...tSnap.data() };
+      } catch {}
+      if (!bData) {
+        try {
+          const rSnap = await getDoc(doc(db, 'bookings', String(id)));
+          if (rSnap.exists()) bData = { id: rSnap.id, ...rSnap.data() };
+        } catch {}
+      }
+      if (bData) {
+        const checkInCode = `GHS-${String(id).slice(0, 4).toUpperCase()}`;
+        const amountRupees = bData.amountPaise ? Math.round(bData.amountPaise / 100) : Number(bData.amount || 0);
+        return {
+          bookingId: id,
+          checkInCode,
+          tenantSlug: currentTenant,
+          stationName: bData.stationName || 'Station',
+          date: bData.date || bData.bookingDate || new Date().toISOString().split('T')[0],
+          slot: bData.slot || '',
+          customerName: bData.customerName || 'Customer',
+          customerEmail: bData.customerEmail || '',
+          amount: amountRupees * 100,
+          amountRupees,
+          paymentMethod: bData.paymentMethod || 'COUNTER',
+          status: String(bData.status || 'CONFIRMED').toUpperCase(),
+          qrPayload: `GHS:${currentTenant}:${id}:${checkInCode}`,
+        };
+      }
+    }
+    throw err;
+  }
+};
+
+export const checkInBooking = async (id) => {
+  const currentTenant = getStoredVenueSlug() || 'gamezone';
+  let remoteRes = null;
+  try {
+    remoteRes = await post(`/v1/bookings/${id}/check-in`);
+  } catch {}
+  if (db) {
+    const upd = { status: 'COMPLETED', checkedInAt: new Date().toISOString() };
+    await setDoc(doc(db, 'bookings', String(id)), upd, { merge: true }).catch(() => {});
+    await setDoc(doc(db, 'tenants', currentTenant, 'bookings', String(id)), upd, { merge: true }).catch(() => {});
+  }
+  return remoteRes || { message: 'Customer checked in successfully' };
+};
+
+export const cancelBooking = async (id, reason) => {
+  const currentTenant = getStoredVenueSlug() || 'gamezone';
+  let remoteRes = null;
+  try {
+    remoteRes = await post(`/v1/bookings/${id}/cancel`, { reason });
+  } catch {}
+  if (db) {
+    const upd = { status: 'cancelled', cancelledAt: new Date().toISOString(), cancelReason: reason || 'Cancelled by Admin' };
+    await setDoc(doc(db, 'bookings', String(id)), upd, { merge: true }).catch(() => {});
+    await setDoc(doc(db, 'tenants', currentTenant, 'bookings', String(id)), upd, { merge: true }).catch(() => {});
+  }
+  return remoteRes || { message: 'Booking cancelled successfully.' };
+};
 
 // Payments
 export const createPaymentOrder = (data) => post('/v1/bookings/hold', data);
@@ -754,29 +1121,115 @@ export const getPointsHistory = async (params) => {
 };
 
 // Financial Reports & Accounting
-export const getFinancialSummary = () => get('/v1/admin/reports/summary');
+export const getFinancialSummary = async () => {
+  try {
+    const res = await get('/v1/admin/reports/summary');
+    if (res?.metrics) return res;
+  } catch {}
 
-export async function downloadReportCsv(type) {
-  const currentTenant = getStoredVenueSlug();
-  const path = type === 'bookings' ? '/v1/admin/reports/bookings.csv' : '/v1/admin/reports/points.csv';
-  const response = await fetch(`${BASE_URL}${path}`, {
-    method: 'GET',
-    headers: {
-      'X-Tenant-Slug': currentTenant,
-      'X-Tenant-ID': currentTenant,
-      ...(API_KEY ? { 'X-API-Key': API_KEY } : {}),
-    },
+  const [bookings, pointsHist, stResp] = await Promise.all([
+    getAllBookings().catch(() => []),
+    getPointsHistory().catch(() => ({ transactions: [] })),
+    getStations().catch(() => ({ stations: [] })),
+  ]);
+
+  const today = new Date().toISOString().split('T')[0];
+  const validBookings = (bookings || []).filter(b => b.status === 'CONFIRMED' || b.status === 'COMPLETED');
+  const todayBookings = validBookings.filter(b => b.date === today);
+
+  let totalOnlineRevenueINR = 0;
+  let totalPointsRedeemed = 0;
+  validBookings.forEach(b => {
+    const rupees = typeof b.amountRupees === 'number' ? b.amountRupees : Math.round(Number(b.amount || 0) / 100);
+    if (String(b.paymentMethod).toUpperCase() === 'POINTS') {
+      totalPointsRedeemed += rupees;
+    } else {
+      totalOnlineRevenueINR += rupees;
+    }
   });
-  if (!response.ok) throw new Error('Failed to download report CSV');
-  const blob = await response.blob();
+
+  const txs = Array.isArray(pointsHist?.transactions) ? pointsHist.transactions : [];
+  const totalCounterCashINR = txs
+    .filter(t => String(t.type).toUpperCase().includes('CREDIT'))
+    .reduce((sum, t) => sum + Number(t.points || t.amount || 0), 0);
+
+  return {
+    date: today,
+    metrics: {
+      totalBookings: validBookings.length,
+      todayBookingsCount: todayBookings.length,
+      totalOnlineRevenueINR,
+      totalCounterCashINR,
+      totalPointsRedeemed,
+      activeStationsCount: (stResp?.stations || []).filter(s => s.isActive !== false).length,
+    },
+  };
+};
+
+function triggerCsvDownload(filename, csvContent) {
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${currentTenant}-${type}-${new Date().toISOString().split('T')[0]}.csv`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
   window.URL.revokeObjectURL(url);
+}
+
+export async function downloadReportCsv(type) {
+  const currentTenant = getStoredVenueSlug() || 'gamezone';
+  const filename = `${currentTenant}-${type}-${new Date().toISOString().split('T')[0]}.csv`;
+  const path = type === 'bookings' ? '/v1/admin/reports/bookings.csv' : '/v1/admin/reports/points.csv';
+
+  const canReachBackend = !(typeof window !== 'undefined' && window.location.protocol === 'https:' && BASE_URL.includes('localhost'));
+  if (canReachBackend) {
+    try {
+      const response = await fetch(`${BASE_URL}${path}`, {
+        method: 'GET',
+        headers: {
+          'X-Tenant-Slug': currentTenant,
+          'X-Tenant-ID': currentTenant,
+          ...(API_KEY ? { 'X-API-Key': API_KEY } : {}),
+        },
+      });
+      if (response.ok) {
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+        return;
+      }
+    } catch {}
+  }
+
+  // Cloud Firestore fallback CSV generation
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  if (type === 'bookings') {
+    const bookings = await getAllBookings().catch(() => []);
+    const headers = ['Booking ID', 'Date', 'Slot', 'Station', 'Customer Name', 'Customer Email', 'Phone', 'Game', 'Amount (INR)', 'Payment Method', 'Status', 'Booked At'];
+    const rows = bookings.map(b => [
+      esc(b.id), esc(b.date), esc(b.slot), esc(b.station?.name || b.stationName || b.stationId),
+      esc(b.customerName), esc(b.customerEmail), esc(b.customerPhone), esc(b.game),
+      (typeof b.amountRupees === 'number' ? b.amountRupees : (Number(b.amount || 0) / 100)).toFixed(2),
+      esc(b.paymentMethod), esc(b.status), esc(b.createdAt),
+    ].join(','));
+    triggerCsvDownload(filename, [headers.join(','), ...rows].join('\n'));
+  } else {
+    const { transactions = [] } = await getPointsHistory().catch(() => ({ transactions: [] }));
+    const headers = ['Transaction ID', 'Date', 'Customer Email', 'Points Amount', 'Type', 'Description', 'Admin / Source'];
+    const rows = transactions.map(t => [
+      esc(t.id), esc(t.createdAt), esc(t.userEmail || t.email), Number(t.points || t.amount || 0),
+      esc(t.type), esc(t.description), esc(t.adminEmail),
+    ].join(','));
+    triggerCsvDownload(filename, [headers.join(','), ...rows].join('\n'));
+  }
 }
 
 // Users / Profile

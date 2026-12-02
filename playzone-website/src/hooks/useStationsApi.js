@@ -150,32 +150,45 @@ function useApiStations() {
   useEffect(() => {
     fetchStations();
 
-    // 1. Connect to Real-Time SSE live stream
-    const sseUrl = `${apiClient.BASE_URL}/v1/stations/live?tenant=${encodeURIComponent(apiClient.TENANT_ID)}`;
-    try {
-      const es = new EventSource(sseUrl);
-      esRef.current = es;
+    // 1. Connect to Real-Time SSE live stream (skip if production HTTPS points to localhost)
+    const canStream = !(
+      typeof window !== 'undefined' &&
+      window.location.protocol === 'https:' &&
+      apiClient.BASE_URL.includes('localhost')
+    );
 
-      es.onopen = () => {
-        setIsLiveConnected(true);
-      };
+    if (canStream) {
+      const sseUrl = `${apiClient.BASE_URL}/v1/stations/live?tenant=${encodeURIComponent(apiClient.TENANT_ID)}`;
+      try {
+        const es = new EventSource(sseUrl);
+        esRef.current = es;
 
-      es.onmessage = (event) => {
-        try {
-          const payload = JSON.parse(event.data);
-          if (payload.type === 'stations_changed' || payload.type === 'connected') {
+        es.onopen = () => {
+          setIsLiveConnected(true);
+        };
+
+        es.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (payload.type === 'stations_changed' || payload.type === 'connected') {
+              fetchStations();
+            }
+          } catch {
             fetchStations();
           }
-        } catch {
-          fetchStations();
-        }
-      };
+        };
 
-      es.onerror = () => {
-        setIsLiveConnected(false);
-      };
-    } catch (err) {
-      console.warn('[useStationsApi] EventSource not available, using periodic sync:', err.message);
+        es.onerror = () => {
+          setIsLiveConnected(false);
+        };
+      } catch (err) {
+        console.warn('[useStationsApi] EventSource not available, using periodic sync:', err.message);
+      }
+    }
+
+    const onSlotsUpdated = () => fetchStations();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('slots_updated', onSlotsUpdated);
     }
 
     // 2. Background polling fallback every 10 seconds
@@ -183,6 +196,9 @@ function useApiStations() {
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('slots_updated', onSlotsUpdated);
+      }
       if (esRef.current) {
         esRef.current.close();
         esRef.current = null;
