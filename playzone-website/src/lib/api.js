@@ -1360,19 +1360,20 @@ export async function downloadReportCsv(type) {
 export const getProfile    = ()      => get('/v1/users/me');
 export const updateProfile = (data)  => put('/v1/users/me', data);
 
-// Master Admin Multi-Tenant Management
-const MASTER_KEY = import.meta.env.VITE_MASTER_ADMIN_KEY ?? 'master_sec_dev_key_change_in_production';
-
+// Master Admin Multi-Tenant Management (Authenticates via Super Admin Firebase ID Token — no browser master key)
 async function masterRequest(method, path, body = undefined) {
   // If on HTTPS in production and BASE_URL points to localhost, skip fetch to prevent mixed-content blocks
   if (typeof window !== 'undefined' && window.location.protocol === 'https:' && BASE_URL.includes('localhost')) {
     throw new Error('Localhost backend not reachable from HTTPS production');
   }
 
+  const token = await getIdToken();
   const headers = {
     'Content-Type': 'application/json',
-    'Authorization': `Bearer ${MASTER_KEY}`,
   };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
   if (auth.currentUser?.email) {
     headers['X-Admin-Email'] = auth.currentUser.email;
   }
