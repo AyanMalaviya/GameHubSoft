@@ -8,21 +8,11 @@ export const VENUE_PRESETS = [];
 
 export function getStoredVenueSlug() {
   if (typeof window !== 'undefined') {
-    // 1. Check URL query param (?venue=... or ?tenant=...)
     const urlParams = new URLSearchParams(window.location.search);
     const param = urlParams.get('venue') || urlParams.get('tenant');
-    if (param) {
-      const slug = param.toLowerCase().trim();
-      localStorage.setItem('ghs_active_venue_slug', slug);
-      return slug;
-    }
-
-    // 2. Check localStorage
-    const saved = localStorage.getItem('ghs_active_venue_slug');
-    if (saved) return saved;
+    if (param) return param.toLowerCase().trim();
   }
-
-  return import.meta.env.VITE_TENANT_ID ?? '';
+  return (import.meta.env.VITE_TENANT_ID || '').toLowerCase().trim();
 }
 
 export function switchVenue(slug) {

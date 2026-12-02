@@ -984,16 +984,34 @@ export default function SuperAdminDashboard() {
                               borderRadius: 5,
                               fontSize: '0.62rem',
                               fontWeight: 700,
-                              background: admin.role === 'super_admin' ? 'rgba(236,72,153,0.15)' : 'rgba(56,189,248,0.15)',
-                              color: admin.role === 'super_admin' ? '#f472b6' : '#38bdf8',
-                              border: `1px solid ${admin.role === 'super_admin' ? 'rgba(236,72,153,0.3)' : 'rgba(56,189,248,0.3)'}`,
+                              background: admin.role === 'super_admin'
+                                ? 'rgba(236,72,153,0.15)'
+                                : admin.role === 'venue_staff'
+                                  ? 'rgba(168,85,247,0.15)'
+                                  : 'rgba(56,189,248,0.15)',
+                              color: admin.role === 'super_admin'
+                                ? '#f472b6'
+                                : admin.role === 'venue_staff'
+                                  ? '#c084fc'
+                                  : '#38bdf8',
+                              border: `1px solid ${
+                                admin.role === 'super_admin'
+                                  ? 'rgba(236,72,153,0.3)'
+                                  : admin.role === 'venue_staff'
+                                    ? 'rgba(168,85,247,0.3)'
+                                    : 'rgba(56,189,248,0.3)'
+                              }`,
                               whiteSpace: 'nowrap',
                               display: 'inline-flex',
                               alignItems: 'center',
                               flexShrink: 0,
                             }}
                           >
-                            {admin.role === 'super_admin' ? 'SUPER ADMIN' : 'CLIENT ADMIN'}
+                            {admin.role === 'super_admin'
+                              ? 'SUPER ADMIN'
+                              : admin.role === 'venue_staff'
+                                ? 'CHILD ADMIN'
+                                : 'VENUE OWNER'}
                           </span>
                         </td>
                         <td style={{ padding: '8px 10px', color: '#c084fc' }}>

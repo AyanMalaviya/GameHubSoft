@@ -1,5 +1,5 @@
 /**
- * clientConfig.js — PlayZone Staging & Localhost Testing Venue Configuration
+ * clientConfig.js — PlayZone Venue Configuration
  */
 
 export const VENUE_PRESETS = [
@@ -10,29 +10,17 @@ export const VENUE_PRESETS = [
     tagline: 'Next-Gen Esports & VR Lounge',
     accent: '#06b6d4',
     icon: '⚡',
-    city: 'Localhost Staging · Testing',
-    domain: 'localhost:5175',
+    city: 'Mumbai · Vercel Production',
+    domain: 'playzoneayan.vercel.app',
     ownerEmail: 'ayanmalaviya111@gmail.com',
   },
 ];
 
 export function getStoredVenueSlug() {
-  if (typeof window !== 'undefined') {
-    // 1. Check URL query param (?venue=... or ?tenant=...)
-    const urlParams = new URLSearchParams(window.location.search);
-    const param = urlParams.get('venue') || urlParams.get('tenant');
-    if (param) {
-      const slug = param.toLowerCase().trim();
-      localStorage.setItem('ghs_active_venue_slug', slug);
-      return slug;
-    }
-
-    // 2. Default localStorage
-    const saved = localStorage.getItem('ghs_active_venue_slug');
-    if (saved) return saved;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try { localStorage.removeItem('ghs_active_venue_slug'); } catch {}
   }
-
-  return import.meta.env.VITE_TENANT_ID ?? 'playzone';
+  return (import.meta.env.VITE_TENANT_ID || 'playzone').toLowerCase().trim();
 }
 
 export function switchVenue(slug) {

@@ -13,7 +13,7 @@ import { auth, db } from './firebase';
 import { signOut } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { getStoredVenueSlug } from '../config/clientConfig';
-import { SUPER_ADMIN_EMAILS, CLIENT_ADMINS, registerDynamicAdmin } from '../config/rolesConfig';
+import { SUPER_ADMIN_EMAILS, CLIENT_ADMINS, registerDynamicAdmin, unregisterDynamicAdmin } from '../config/rolesConfig';
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 const API_KEY = import.meta.env.VITE_API_KEY ?? null;
@@ -30,6 +30,7 @@ if (typeof window !== 'undefined' && window.localStorage) {
         key.startsWith('ghs_floorplan_') ||
         key.startsWith('ghs_points_') ||
         key.startsWith('ghs_bookings_') ||
+        key === 'ghs_active_venue_slug' ||
         key === 'ghs_portal_user' ||
         key === 'ghs_superadmin_user' ||
         key === 'ghs_member_user' ||
@@ -97,6 +98,9 @@ async function request(method, path, body = undefined, tenantOverride = undefine
 
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (auth.currentUser?.email) {
+    headers['X-Admin-Email'] = auth.currentUser.email;
   }
 
   const response = await fetch(`${BASE_URL}${path}`, {
@@ -381,15 +385,16 @@ export const updateStation = async (id, data, tenantOverride) => {
 
   // 2. Write to Firestore (Cloud Database - synced to all devices)
   if (db) {
+    const fsData = cleanFirestoreData({ ...cleanData, tenantId: currentTenant });
     try {
-      await setDoc(doc(db, 'stations', stationId), cleanData, { merge: true });
+      await setDoc(doc(db, 'stations', stationId), fsData, { merge: true });
       fsOk = true;
     } catch (rootErr) {
       fsErr = rootErr;
       console.warn('[api] Firestore updateDoc root station error:', rootErr.message);
     }
     try {
-      await setDoc(doc(db, 'tenants', currentTenant, 'stations', stationId), cleanData, { merge: true });
+      await setDoc(doc(db, 'tenants', currentTenant, 'stations', stationId), fsData, { merge: true });
       fsOk = true;
     } catch {}
   }
@@ -475,9 +480,10 @@ export const saveFloorplanPositions = async (slug, positions, userEmail) => {
 
   // Save directly to Firestore (Cloud Database - synced across all devices)
   if (db) {
-    // 1. Root /stations/_floorplan_{tenant} document (publicly readable, admin write)
+    // 1. Root /stations/_floorplan_{tenant} document (publicly readable, tenant-scoped admin write)
     try {
       await setDoc(doc(db, 'stations', `_floorplan_${currentTenant}`), {
+        tenantId: currentTenant,
         positions,
         updatedAt: new Date().toISOString(),
         updatedBy: userEmail || 'admin',
@@ -493,6 +499,7 @@ export const saveFloorplanPositions = async (slug, positions, userEmail) => {
       const stationUpdates = Object.entries(positions).map(([stId, val]) => {
         const boxNum = typeof val === 'number' ? val : (val?.boxNumber !== undefined ? Number(val.boxNumber) : undefined);
         const payload = cleanFirestoreData({
+          tenantId: currentTenant,
           ...(boxNum !== undefined ? { boxNumber: boxNum } : {}),
           coordinates: typeof val === 'object' ? val : { boxNumber: val },
         });
@@ -510,6 +517,7 @@ export const saveFloorplanPositions = async (slug, positions, userEmail) => {
     // 3. Fallback tenant / venue docs if rules allow
     try {
       await setDoc(doc(db, 'tenants', currentTenant, 'settings', 'floorplan'), {
+        tenantId: currentTenant,
         positions,
         updatedAt: new Date().toISOString(),
         updatedBy: userEmail || 'admin',
@@ -518,6 +526,7 @@ export const saveFloorplanPositions = async (slug, positions, userEmail) => {
     } catch {}
     try {
       await setDoc(doc(db, 'venues', currentTenant), {
+        tenantId: currentTenant,
         floorplanPositions: positions,
       }, { merge: true });
       fsOk = true;
@@ -1639,8 +1648,10 @@ export const listAdminUsers = async () => {
         tenantSlug: resolvedTenantSlug,
       };
       map.set(norm, merged);
-      if (merged.isActive !== false && (merged.role === 'client_admin' || merged.role === 'super_admin')) {
+      if (merged.isActive !== false && (merged.role === 'client_admin' || merged.role === 'super_admin' || merged.role === 'venue_staff')) {
         registerDynamicAdmin(norm, merged.role, merged.tenantSlug, merged.name);
+      } else if (merged.isActive === false) {
+        unregisterDynamicAdmin(norm);
       }
     }
   });
@@ -1760,6 +1771,202 @@ export const deleteAdminUser = async (idOrEmail, emailHint = undefined) => {
     throw buildPersistError('admin user removal', remoteErr, fsErr);
   }
 
+  if (normEmail) {
+    unregisterDynamicAdmin(normEmail);
+  }
+
+  return { success: true };
+};
+
+// ── Venue-Scoped Team / Child Admin Management (Primary Owner Only) ─────────
+export const listVenueAdmins = async (tenantSlug) => {
+  const slug = String(tenantSlug || getStoredVenueSlug() || 'gamezone').toLowerCase().trim();
+  let backendRows = [];
+  try {
+    const res = await get(`/v1/admin/users/venue?tenantSlug=${encodeURIComponent(slug)}`, slug);
+    if (Array.isArray(res)) backendRows = res;
+  } catch {}
+
+  let fsRows = [];
+  if (db) {
+    try {
+      const snap = await getDocs(collection(db, 'admin_users'));
+      fsRows = snap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(a => String(a.tenantSlug || a.tenant?.slug || '').toLowerCase().trim() === slug && a.role !== 'super_admin');
+    } catch (err) {
+      console.warn('[api] listVenueAdmins firestore error:', err.message);
+    }
+  }
+
+  // Also include tenant ownerEmail if set
+  let ownerRecord = null;
+  if (db) {
+    try {
+      const tSnap = await getDoc(doc(db, 'tenants', slug));
+      if (tSnap.exists()) {
+        const t = tSnap.data();
+        if (t.ownerEmail) {
+          const ownerNorm = t.ownerEmail.toLowerCase().trim();
+          ownerRecord = {
+            id: ownerNorm,
+            email: ownerNorm,
+            name: t.ownerName || `${t.name || slug} Owner`,
+            role: 'client_admin',
+            tenantSlug: slug,
+            isActive: true,
+          };
+        }
+      }
+    } catch {}
+  }
+
+  const map = new Map();
+  if (ownerRecord) map.set(ownerRecord.email, ownerRecord);
+  [...backendRows, ...fsRows].forEach(a => {
+    if (!a || !a.email) return;
+    const norm = a.email.toLowerCase().trim();
+    const existing = map.get(norm) || {};
+    map.set(norm, {
+      ...existing,
+      ...a,
+      id: norm,
+      dbId: existing.dbId || (a.id && !String(a.id).includes('@') ? a.id : undefined),
+      email: norm,
+      tenantSlug: slug,
+    });
+  });
+
+  return Array.from(map.values()).sort((a, b) => {
+    if (a.role === 'client_admin' && b.role !== 'client_admin') return -1;
+    if (a.role !== 'client_admin' && b.role === 'client_admin') return 1;
+    return String(a.email).localeCompare(String(b.email));
+  });
+};
+
+export const createVenueStaff = async ({ email, name, tenantSlug }) => {
+  const normEmail = String(email || '').toLowerCase().trim();
+  const slug = String(tenantSlug || getStoredVenueSlug() || 'gamezone').toLowerCase().trim();
+  if (!normEmail || !slug) throw new Error('Email and venue slug are required');
+
+  const newRecord = cleanFirestoreData({
+    id: normEmail,
+    email: normEmail,
+    name: (name && name.trim()) || normEmail.split('@')[0],
+    role: 'venue_staff',
+    tenantSlug: slug,
+    isActive: true,
+    assignedBy: auth?.currentUser?.email ? auth.currentUser.email.toLowerCase().trim() : 'venue_owner',
+    createdAt: new Date().toISOString(),
+  });
+
+  let remoteOk = false;
+  let remoteErr = null;
+  let fsOk = false;
+  let fsErr = null;
+
+  try {
+    const remote = await post('/v1/admin/users/staff', {
+      email: normEmail,
+      name: newRecord.name,
+      tenantSlug: slug,
+    }, slug);
+    if (remote?.id && !String(remote.id).includes('@')) newRecord.dbId = remote.id;
+    remoteOk = true;
+  } catch (err) {
+    remoteErr = err;
+  }
+
+  if (db) {
+    try {
+      await setDoc(doc(db, 'admin_users', normEmail), newRecord, { merge: true });
+      fsOk = true;
+    } catch (err) {
+      fsErr = err;
+    }
+  }
+
+  if (!remoteOk && !fsOk) {
+    throw buildPersistError('child venue admin', remoteErr, fsErr);
+  }
+
+  registerDynamicAdmin(normEmail, 'venue_staff', slug, newRecord.name);
+  return newRecord;
+};
+
+export const updateVenueStaffStatus = async (idOrEmail, tenantSlug, isActive, emailHint = undefined) => {
+  const rawId = String(idOrEmail || '').trim();
+  const normEmail = (emailHint || (rawId.includes('@') ? rawId : '')).toLowerCase().trim();
+  const slug = String(tenantSlug || getStoredVenueSlug() || 'gamezone').toLowerCase().trim();
+
+  let remoteOk = false;
+  let remoteErr = null;
+  let fsOk = false;
+  let fsErr = null;
+
+  try {
+    await patch(`/v1/admin/users/staff/${encodeURIComponent(rawId)}`, {
+      isActive: Boolean(isActive),
+      tenantSlug: slug,
+    }, slug);
+    remoteOk = true;
+  } catch (err) {
+    remoteErr = err;
+  }
+
+  if (db && normEmail) {
+    try {
+      await setDoc(doc(db, 'admin_users', normEmail), cleanFirestoreData({
+        isActive: Boolean(isActive),
+        role: 'venue_staff',
+        tenantSlug: slug,
+        updatedAt: new Date().toISOString(),
+      }), { merge: true });
+      fsOk = true;
+    } catch (err) {
+      fsErr = err;
+    }
+  }
+
+  if (!remoteOk && !fsOk) {
+    throw buildPersistError('child admin update', remoteErr, fsErr);
+  }
+
+  if (normEmail && !isActive) unregisterDynamicAdmin(normEmail);
+  return { success: true };
+};
+
+export const deleteVenueStaff = async (idOrEmail, tenantSlug, emailHint = undefined) => {
+  const rawId = String(idOrEmail || '').trim();
+  const normEmail = (emailHint || (rawId.includes('@') ? rawId : '')).toLowerCase().trim();
+  const slug = String(tenantSlug || getStoredVenueSlug() || 'gamezone').toLowerCase().trim();
+
+  let remoteOk = false;
+  let remoteErr = null;
+  let fsOk = false;
+  let fsErr = null;
+
+  try {
+    await del(`/v1/admin/users/staff/${encodeURIComponent(rawId)}?tenantSlug=${encodeURIComponent(slug)}`, slug);
+    remoteOk = true;
+  } catch (err) {
+    remoteErr = err;
+  }
+
+  if (db && normEmail) {
+    try {
+      await deleteDoc(doc(db, 'admin_users', normEmail));
+      fsOk = true;
+    } catch (err) {
+      fsErr = err;
+    }
+  }
+
+  if (!remoteOk && !fsOk) {
+    throw buildPersistError('child admin removal', remoteErr, fsErr);
+  }
+
+  if (normEmail) unregisterDynamicAdmin(normEmail);
   return { success: true };
 };
 

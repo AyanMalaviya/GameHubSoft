@@ -18,3 +18,10 @@ docs/chat-history/*.jsonl
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local Vitest test harness & test artifacts
+testing/
+coverage/
+.vitest/
+test-results/
+playwright-report/

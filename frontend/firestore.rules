@@ -12,58 +12,100 @@ service cloud.firestore {
         : '';
     }
 
+    function adminExists() {
+      return isSignedIn() && emailLower() != ''
+        && exists(/databases/$(database)/documents/admin_users/$(emailLower()));
+    }
+
+    function adminData() {
+      return get(/databases/$(database)/documents/admin_users/$(emailLower())).data;
+    }
+
     function isSuperAdmin() {
       return isSignedIn() && (
         emailLower() in ['ayanmalaviya111@gmail.com']
-        || (emailLower() != ''
-            && exists(/databases/$(database)/documents/admin_users/$(emailLower()))
-            && get(/databases/$(database)/documents/admin_users/$(emailLower())).data.get('role', '') == 'super_admin'
-            && get(/databases/$(database)/documents/admin_users/$(emailLower())).data.get('isActive', true) != false)
+        || (adminExists()
+            && adminData().get('role', '') == 'super_admin'
+            && adminData().get('isActive', true) != false)
       );
     }
 
-    function isAdmin() {
-      return isSuperAdmin() || (isSignedIn() && (
-        emailLower() in ['ayanmalaviya10@gmail.com']
-        || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin')
-        || (emailLower() != ''
-            && exists(/databases/$(database)/documents/admin_users/$(emailLower()))
-            && get(/databases/$(database)/documents/admin_users/$(emailLower())).data.get('isActive', true) != false)
+    // Primary Venue Admin / Owner (assigned by Super Admin in GameHubSoft)
+    function isVenueOwner(slug) {
+      return isSuperAdmin() || (isSignedIn() && slug != '' && (
+        (adminExists()
+          && adminData().get('isActive', true) != false
+          && adminData().get('role', '') == 'client_admin'
+          && adminData().get('tenantSlug', '') == slug)
+        || (exists(/databases/$(database)/documents/tenants/$(slug))
+            && get(/databases/$(database)/documents/tenants/$(slug)).data.get('isActive', true) != false
+            && get(/databases/$(database)/documents/tenants/$(slug)).data.get('ownerEmail', '') == emailLower())
       ));
     }
 
-    // ── Platform Admin Registry ────────────────────────────────────────────
-    // Readable for role resolution at login; writable by Super Admins only.
-    match /admin_users/{email} {
-      allow read: if true;
-      allow write: if isSuperAdmin();
+    // Any authorized admin for a specific venue (Primary Owner OR Child Venue Staff)
+    function isVenueAdmin(slug) {
+      return isVenueOwner(slug) || (isSignedIn() && slug != '' && adminExists()
+        && adminData().get('isActive', true) != false
+        && adminData().get('role', '') in ['client_admin', 'venue_staff']
+        && adminData().get('tenantSlug', '') == slug);
     }
 
-    // ── Multi-Tenant Venues & Micro-Sites ──────────────────────────────────
+    function isAnyActiveAdmin() {
+      return isSuperAdmin() || (isSignedIn() && adminExists()
+        && adminData().get('isActive', true) != false
+        && adminData().get('role', '') in ['super_admin', 'client_admin', 'venue_staff']);
+    }
+
+    // ── Platform & Venue Admin Registry ────────────────────────────────────
+    // - Super Admin manages all admins & owners.
+    // - Primary Venue Owner (client_admin) may ONLY create/update/remove child
+    //   'venue_staff' admins for their own tenantSlug.
+    // - Child venue_staff accounts cannot create, modify, or delete any admins.
+    match /admin_users/{email} {
+      allow read: if true;
+
+      allow create, update: if isSuperAdmin() || (
+        isSignedIn()
+        && request.resource.data.get('role', '') == 'venue_staff'
+        && request.resource.data.get('tenantSlug', '') != ''
+        && isVenueOwner(request.resource.data.get('tenantSlug', ''))
+        && (!exists(/databases/$(database)/documents/admin_users/$(email))
+            || resource.data.get('role', '') == 'venue_staff')
+      );
+
+      allow delete: if isSuperAdmin() || (
+        isSignedIn()
+        && resource.data.get('role', '') == 'venue_staff'
+        && resource.data.get('tenantSlug', '') != ''
+        && isVenueOwner(resource.data.get('tenantSlug', ''))
+      );
+    }
+
+    // ── Multi-Tenant Websites & Subcollections ─────────────────────────────
     match /tenants/{tenantId} {
       allow read: if true;
       allow write: if isSuperAdmin();
 
       match /stations/{stationId} {
         allow read: if true;
-        allow write: if isAdmin();
+        allow write: if isVenueAdmin(tenantId);
       }
 
       match /blocked_slots/{slotId} {
         allow read: if true;
-        allow write: if isAdmin();
+        allow write: if isVenueAdmin(tenantId);
       }
 
       match /settings/{docId} {
         allow read: if true;
-        allow write: if isAdmin();
+        allow write: if isVenueAdmin(tenantId);
       }
 
       match /bookings/{bookingId} {
         allow read: if true;
         allow create: if isSignedIn();
-        allow update, delete: if isAdmin() || (isSignedIn() && (
+        allow update, delete: if isVenueAdmin(tenantId) || (isSignedIn() && (
           resource.data.get('uid', '') == request.auth.uid
           || resource.data.get('userId', '') == request.auth.uid
           || resource.data.get('customerEmail', '') == emailLower()
@@ -71,60 +113,62 @@ service cloud.firestore {
       }
 
       match /wallets/{email} {
-        allow read, write: if isAdmin() || (isSignedIn() && emailLower() == email.lower());
+        allow read, write: if isVenueAdmin(tenantId) || (isSignedIn() && emailLower() == email.lower());
       }
 
       match /point_transactions/{txId} {
-        allow read: if isAdmin() || (isSignedIn() && (
+        allow read: if isVenueAdmin(tenantId) || (isSignedIn() && (
           resource.data.get('userEmail', '') == emailLower()
           || resource.data.get('email', '') == emailLower()
         ));
-        allow create: if isAdmin() || (isSignedIn() && (
+        allow create: if isVenueAdmin(tenantId) || (isSignedIn() && (
           request.resource.data.get('userEmail', '') == emailLower()
           || request.resource.data.get('email', '') == emailLower()
         ));
-        allow update, delete: if isAdmin();
+        allow update, delete: if isVenueAdmin(tenantId);
       }
     }
 
-    // ── Stations & Floorplan (Root Collection) ─────────────────────────────
+    // ── Stations & Floorplan (Root Collection, Tenant-Isolated) ────────────
     match /stations/{stationId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create: if isVenueAdmin(request.resource.data.get('tenantId', 'gamezone'));
+      allow update, delete: if isVenueAdmin(resource.data.get('tenantId', 'gamezone'));
     }
 
     match /venues/{venueId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isVenueAdmin(venueId);
 
       match /{allChildren=**} {
         allow read: if true;
-        allow write: if isAdmin();
+        allow write: if isVenueAdmin(venueId);
       }
     }
 
     match /blocked_slots/{slotId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create: if isVenueAdmin(request.resource.data.get('tenantId', 'gamezone'));
+      allow update, delete: if isVenueAdmin(resource.data.get('tenantId', 'gamezone'));
     }
 
     // ── Users ──────────────────────────────────────────────────────────────
     match /users/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAnyActiveAdmin());
       allow write: if isSignedIn() && (
         (request.auth.uid == uid && (
           request.resource.data.get('role', '') != 'admin'
-          || isAdmin()
+          || isAnyActiveAdmin()
         ))
-        || isAdmin()
+        || isSuperAdmin()
       );
     }
 
-    // ── Bookings ───────────────────────────────────────────────────────────
+    // ── Bookings (Root Collection, Tenant-Isolated for Admin Ops) ──────────
     match /bookings/{bookingId} {
       allow read: if true;
       allow create: if isSignedIn();
-      allow update, delete: if isAdmin() || (isSignedIn() && (
+      allow update, delete: if isVenueAdmin(resource.data.get('tenantId', 'gamezone')) || (isSignedIn() && (
         resource.data.get('uid', '') == request.auth.uid
         || resource.data.get('userId', '') == request.auth.uid
         || resource.data.get('customerEmail', '') == emailLower()
@@ -133,25 +177,47 @@ service cloud.firestore {
 
     // ── Payments & Wallets ─────────────────────────────────────────────────
     match /payments/{paymentId} {
-      allow create: if isSignedIn() && (request.resource.data.get('uid', '') == request.auth.uid || isAdmin());
-      allow read: if isSignedIn() && (resource.data.get('uid', '') == request.auth.uid || isAdmin());
-      allow update, delete: if isAdmin();
+      allow create: if isSignedIn() && (
+        request.resource.data.get('uid', '') == request.auth.uid
+        || isVenueAdmin(request.resource.data.get('tenantId', 'gamezone'))
+      );
+      allow read: if isSignedIn() && (
+        resource.data.get('uid', '') == request.auth.uid
+        || isVenueAdmin(resource.data.get('tenantId', 'gamezone'))
+      );
+      allow update, delete: if isVenueAdmin(resource.data.get('tenantId', 'gamezone'));
     }
 
     match /wallets/{email} {
-      allow read, write: if isAdmin() || (isSignedIn() && emailLower() == email.lower());
+      allow read: if isSignedIn() && (
+        emailLower() == email.lower()
+        || isVenueAdmin(resource.data.get('tenantId', 'gamezone'))
+      );
+      allow create: if isSignedIn() && (
+        emailLower() == email.lower()
+        || isVenueAdmin(request.resource.data.get('tenantId', 'gamezone'))
+      );
+      allow update: if isSignedIn() && (
+        emailLower() == email.lower()
+        || isVenueAdmin(resource.data.get('tenantId', 'gamezone'))
+      );
+      allow delete: if isVenueAdmin(resource.data.get('tenantId', 'gamezone'));
     }
 
     match /point_transactions/{txId} {
-      allow read: if isAdmin() || (isSignedIn() && (
-        resource.data.get('userEmail', '') == emailLower()
-        || resource.data.get('email', '') == emailLower()
-      ));
-      allow create: if isAdmin() || (isSignedIn() && (
-        request.resource.data.get('userEmail', '') == emailLower()
+      allow read: if (
+        isSignedIn() && (
+          resource.data.get('userEmail', '') == emailLower()
+          || resource.data.get('email', '') == emailLower()
+          || isVenueAdmin(resource.data.get('tenantId', 'gamezone'))
+        )
+      );
+      allow create: if isSignedIn() && (
+        isVenueAdmin(request.resource.data.get('tenantId', 'gamezone'))
+        || request.resource.data.get('userEmail', '') == emailLower()
         || request.resource.data.get('email', '') == emailLower()
-      ));
-      allow update, delete: if isAdmin();
+      );
+      allow update, delete: if isVenueAdmin(resource.data.get('tenantId', 'gamezone'));
     }
   }
 }

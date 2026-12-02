@@ -4,7 +4,7 @@ import {
   ShieldCheck, ShieldAlert, LogOut, Loader2,
   Gamepad2, Clock, CheckCircle2, AlertTriangle,
   Plus, Trash2, Edit3, Save, RefreshCw, Download,
-  Lock, Unlock, QrCode, Coins, UserCheck, XCircle, Search,
+  Lock, Unlock, QrCode, Coins, UserCheck, XCircle, Search, Users,
 } from 'lucide-react';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { auth, adminGoogleProvider } from '../lib/firebase';
@@ -15,10 +15,11 @@ import {
   getAllBookings, checkInBooking, cancelBooking,
   adminCreditPoints, getPointsBalance, downloadReportCsv,
   createCounterBooking, getFinancialSummary,
+  listVenueAdmins, createVenueStaff, updateVenueStaffStatus, deleteVenueStaff,
 } from '../lib/api';
 import Navbar from '../components/Navbar';
 import { clientConfig, getStoredVenueSlug } from '../config/clientConfig';
-import { CLIENT_ADMINS, SUPER_ADMIN_EMAILS, getUserRole, resolveUserRole } from '../config/rolesConfig';
+import { canAccessVenuePortal, resolveUserRole } from '../config/rolesConfig';
 import DigitalPassModal from '../components/DigitalPassModal';
 import '../styles/admin.css';
 
@@ -45,15 +46,20 @@ export default function ClientVenuePortal() {
   const navigate = useNavigate();
   const currentVenueSlug = getStoredVenueSlug();
   const [currentUser, setCurrentUser] = useState(null);
+  const [userRoleInfo, setUserRoleInfo] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState(null);
 
-  const [activeTab, setActiveTab] = useState('stations'); // 'stations' | 'slots' | 'frontdesk' | 'points' | 'reports'
+  const [activeTab, setActiveTab] = useState('stations'); // 'stations' | 'slots' | 'frontdesk' | 'points' | 'reports' | 'team'
 
   // Data states
   const [stations, setStations] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [venueAdmins, setVenueAdmins] = useState([]);
+  const [newStaffEmail, setNewStaffEmail] = useState('');
+  const [newStaffName, setNewStaffName] = useState('');
+  const [savingStaff, setSavingStaff] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [actionSuccess, setActionSuccess] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -106,30 +112,12 @@ export default function ClientVenuePortal() {
   const [creditReason, setCreditReason] = useState('Cash counter payment');
   const [creditingPoints, setCreditingPoints] = useState(false);
 
-  // Validate authorization for this specific venue
-  const isAuthorizedClientAdmin = (email) => {
-    if (!email) return false;
-    const normalized = email.toLowerCase().trim();
-    // Super admin can access any venue portal
-    if (SUPER_ADMIN_EMAILS.includes(normalized)) return true;
-    const role = getUserRole(normalized);
-    if (role.isSuperAdmin) return true;
-    if (role.isClientAdmin) {
-      if (!role.allowedTenant || role.allowedTenant === currentVenueSlug || role.allowedTenant === 'gamezone' || currentVenueSlug === 'gamezone') {
-        return true;
-      }
-    }
-    // Client admin must match this venue's assigned slug
-    const assigned = CLIENT_ADMINS[normalized];
-    return assigned === currentVenueSlug || assigned === 'gamezone';
-  };
-
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
       if (user?.email) {
         setAuthLoading(true);
         const role = await resolveUserRole(user.email);
-        if (isAuthorizedClientAdmin(user.email) || role.isSuperAdmin || (role.isClientAdmin && (!role.allowedTenant || role.allowedTenant === currentVenueSlug || role.allowedTenant === 'gamezone' || currentVenueSlug === 'gamezone'))) {
+        if (canAccessVenuePortal(role, currentVenueSlug)) {
           // Synchronize admin role in Firestore user document so Cloud Firestore security rules permit station writes
           try {
             const prof = await getUserProfile(user.uid).catch(() => null);
@@ -143,17 +131,20 @@ export default function ClientVenuePortal() {
           } catch (pErr) {
             console.warn('[ClientVenuePortal] Admin role sync warning:', pErr.message);
           }
+          setUserRoleInfo(role);
           setCurrentUser(user);
           setAuthError(null);
         } else {
           await signOut(auth);
           setCurrentUser(null);
+          setUserRoleInfo(null);
           setAuthError(
-            `Unauthorized: Google account '${user.email}' is not registered as an administrator for ${clientConfig.brandName}.`
+            `Unauthorized: Google account '${user.email}' is not registered as an administrator for ${clientConfig.brandName} (${currentVenueSlug}).`
           );
         }
       } else {
         setCurrentUser(null);
+        setUserRoleInfo(null);
       }
       setAuthLoading(false);
     });
@@ -165,14 +156,16 @@ export default function ClientVenuePortal() {
     setLoadingData(true);
     setActionError(null);
     try {
-      const [stResp, bkResp, finResp] = await Promise.all([
+      const [stResp, bkResp, finResp, teamResp] = await Promise.all([
         getStations().catch(() => ({ stations: [] })),
         getAllBookings().catch(() => []),
         getFinancialSummary().catch(() => null),
+        userRoleInfo?.canManageAdmins ? listVenueAdmins(currentVenueSlug).catch(() => []) : Promise.resolve([]),
       ]);
       const stList = Array.isArray(stResp?.stations) ? stResp.stations : Array.isArray(stResp) ? stResp : [];
       setStations(stList);
       setBookings(Array.isArray(bkResp) ? bkResp : []);
+      setVenueAdmins(Array.isArray(teamResp) ? teamResp : []);
       if (finResp?.metrics) setFinancialMetrics(finResp.metrics);
       if (stList.length > 0 && !selectedStation) {
         setSelectedStation(stList[0]);
@@ -188,11 +181,11 @@ export default function ClientVenuePortal() {
   };
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || !userRoleInfo) return;
     loadVenueData();
     const timer = setInterval(loadVenueData, 30_000);
     return () => clearInterval(timer);
-  }, [currentUser]);
+  }, [currentUser, userRoleInfo]);
 
   // Load slots for Walk-In Counter Booking form
   useEffect(() => {
@@ -214,15 +207,17 @@ export default function ClientVenuePortal() {
       const result = await signInWithPopup(auth, adminGoogleProvider);
       const email = result.user?.email || '';
       const role = await resolveUserRole(email);
-      if (isAuthorizedClientAdmin(email) || role.isSuperAdmin || (role.isClientAdmin && (!role.allowedTenant || role.allowedTenant === currentVenueSlug || role.allowedTenant === 'gamezone' || currentVenueSlug === 'gamezone'))) {
+      if (canAccessVenuePortal(role, currentVenueSlug)) {
         // onAuthStateChanged synchronizes the Firestore admin role cleanly without concurrent duplicate writes
+        setUserRoleInfo(role);
         setCurrentUser(result.user);
         setAuthError(null);
       } else {
         await signOut(auth);
         setCurrentUser(null);
+        setUserRoleInfo(null);
         setAuthError(
-          `Unauthorized: Google account '${email}' is not an admin for ${clientConfig.brandName}.`
+          `Unauthorized: Google account '${email}' is not an admin for ${clientConfig.brandName} (${currentVenueSlug}).`
         );
       }
     } catch (err) {
@@ -235,7 +230,63 @@ export default function ClientVenuePortal() {
   const handleLogout = async () => {
     await signOut(auth);
     setCurrentUser(null);
+    setUserRoleInfo(null);
     navigate('/');
+  };
+
+  // Venue Team / Child Admin Handlers (Primary Venue Owner Only)
+  const handleCreateStaff = async (e) => {
+    e.preventDefault();
+    if (!userRoleInfo?.canManageAdmins) {
+      setActionError('Only the Primary Venue Owner can add child venue admins.');
+      return;
+    }
+    if (!newStaffEmail.trim()) return;
+    setSavingStaff(true);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await createVenueStaff({
+        email: newStaffEmail.trim(),
+        name: newStaffName.trim() || undefined,
+        tenantSlug: currentVenueSlug,
+      });
+      setActionSuccess(`Added child venue admin '${newStaffEmail.trim().toLowerCase()}' for ${clientConfig.brandName}.`);
+      setNewStaffEmail('');
+      setNewStaffName('');
+      await loadVenueData();
+    } catch (err) {
+      setActionError(err.message || 'Failed to add child venue admin');
+    } finally {
+      setSavingStaff(false);
+    }
+  };
+
+  const handleToggleStaffStatus = async (member) => {
+    if (!userRoleInfo?.canManageAdmins || member.role !== 'venue_staff') return;
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await updateVenueStaffStatus(member.dbId || member.email, currentVenueSlug, !member.isActive, member.email);
+      setActionSuccess(`${!member.isActive ? 'Enabled' : 'Disabled'} access for ${member.email}.`);
+      await loadVenueData();
+    } catch (err) {
+      setActionError(err.message || 'Failed to update child admin status');
+    }
+  };
+
+  const handleDeleteStaff = async (member) => {
+    if (!userRoleInfo?.canManageAdmins || member.role !== 'venue_staff') return;
+    if (!window.confirm(`Remove child admin access for ${member.email}?`)) return;
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await deleteVenueStaff(member.dbId || member.email, currentVenueSlug, member.email);
+      setActionSuccess(`Removed child admin '${member.email}'.`);
+      await loadVenueData();
+    } catch (err) {
+      setActionError(err.message || 'Failed to remove child admin');
+    }
   };
 
   // Station Form: Save (Create or Update)
@@ -621,9 +672,9 @@ export default function ClientVenuePortal() {
               </h1>
               <span
                 style={{
-                  background: 'rgba(56,189,248,0.2)',
-                  border: '1px solid #38bdf8',
-                  color: '#38bdf8',
+                  background: userRoleInfo?.isVenueStaff ? 'rgba(168,85,247,0.2)' : 'rgba(56,189,248,0.2)',
+                  border: `1px solid ${userRoleInfo?.isVenueStaff ? '#a855f7' : '#38bdf8'}`,
+                  color: userRoleInfo?.isVenueStaff ? '#c084fc' : '#38bdf8',
                   padding: '2px 7px',
                   borderRadius: 99,
                   fontSize: '0.62rem',
@@ -635,7 +686,11 @@ export default function ClientVenuePortal() {
                   flexShrink: 0,
                 }}
               >
-                VENUE ADMIN
+                {userRoleInfo?.isSuperAdmin
+                  ? 'SUPER ADMIN'
+                  : userRoleInfo?.isVenueStaff
+                    ? 'CHILD ADMIN • OPS'
+                    : 'VENUE OWNER'}
               </span>
             </div>
             <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.72rem', marginTop: 3 }}>
@@ -882,6 +937,29 @@ export default function ClientVenuePortal() {
             <Download size={14} />
             <span>Reports & CSV</span>
           </button>
+
+          {userRoleInfo?.canManageAdmins && (
+            <button
+              onClick={() => setActiveTab('team')}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 6,
+                border: 'none',
+                background: activeTab === 'team' ? 'rgba(168,85,247,0.22)' : 'transparent',
+                color: activeTab === 'team' ? '#c084fc' : 'rgba(255,255,255,0.6)',
+                fontWeight: 700,
+                fontSize: '0.74rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                flexShrink: 0,
+              }}
+            >
+              <Users size={14} />
+              <span>Venue Team ({venueAdmins.length})</span>
+            </button>
+          )}
         </div>
 
         {/* ══════════ TAB 1: STATION SETUP & INFORMATION ══════════ */}
@@ -1971,6 +2049,195 @@ export default function ClientVenuePortal() {
                   <Download size={12} /> Download Points CSV
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* ══════════ TAB 6: VENUE TEAM / CHILD ADMINS (PRIMARY OWNER ONLY) ══════════ */}
+        {activeTab === 'team' && userRoleInfo?.canManageAdmins && (
+          <div>
+            <div
+              className="adm-card-wrap"
+              style={{
+                padding: '14px 16px',
+                borderRadius: 10,
+                background: 'rgba(255,255,255,0.03)',
+                border: '1px solid rgba(168,85,247,0.25)',
+                marginBottom: 18,
+              }}
+            >
+              <h2 style={{ fontSize: '0.88rem', fontWeight: 700, color: '#fff', margin: '0 0 6px', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Plus size={15} color="#c084fc" />
+                Add Child Venue Admin ({clientConfig.brandName})
+              </h2>
+              <p style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.55)', margin: '0 0 12px' }}>
+                Child venue admins can manage bookings, front desk, stations, floor plan boxes, slots, and points for <strong>{currentVenueSlug}</strong> only. They cannot add or remove other admins.
+              </p>
+
+              <form onSubmit={handleCreateStaff} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10, alignItems: 'end' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                    STAFF GOOGLE EMAIL *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="staff@example.com"
+                    value={newStaffEmail}
+                    onChange={(e) => setNewStaffEmail(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '7px 10px',
+                      borderRadius: 6,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      color: '#fff',
+                      fontSize: '0.75rem',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                    NAME (OPTIONAL)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Desk Manager / Staff Name"
+                    value={newStaffName}
+                    onChange={(e) => setNewStaffName(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '7px 10px',
+                      borderRadius: 6,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      color: '#fff',
+                      fontSize: '0.75rem',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <button
+                    type="submit"
+                    disabled={savingStaff}
+                    style={{
+                      width: '100%',
+                      padding: '8px 14px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #9333ea 0%, #7c3aed 100%)',
+                      color: '#fff',
+                      fontWeight: 700,
+                      fontSize: '0.75rem',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    {savingStaff ? <Loader2 size={13} className="adm-spin" /> : <Users size={13} />}
+                    Add Child Admin
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div style={{ background: 'rgba(255,255,255,0.02)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.06)', overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.72rem' }}>
+                <thead>
+                  <tr style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.5)', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                    <th style={{ padding: '8px 10px' }}>EMAIL</th>
+                    <th style={{ padding: '8px 10px' }}>NAME</th>
+                    <th style={{ padding: '8px 10px' }}>ROLE</th>
+                    <th style={{ padding: '8px 10px' }}>PERMISSIONS</th>
+                    <th style={{ padding: '8px 10px' }}>STATUS</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>ACTIONS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {venueAdmins.map((member) => {
+                    const isPrimaryOwner = member.role === 'client_admin';
+                    return (
+                      <tr key={member.email} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                        <td style={{ padding: '8px 10px', fontWeight: 600, color: '#fff' }}>{member.email}</td>
+                        <td style={{ padding: '8px 10px', color: 'rgba(255,255,255,0.7)' }}>{member.name || '—'}</td>
+                        <td style={{ padding: '8px 10px' }}>
+                          <span style={{
+                            padding: '2px 7px',
+                            borderRadius: 5,
+                            fontSize: '0.62rem',
+                            fontWeight: 700,
+                            background: isPrimaryOwner ? 'rgba(56,189,248,0.16)' : 'rgba(168,85,247,0.16)',
+                            color: isPrimaryOwner ? '#38bdf8' : '#c084fc',
+                            border: `1px solid ${isPrimaryOwner ? 'rgba(56,189,248,0.35)' : 'rgba(168,85,247,0.35)'}`,
+                          }}>
+                            {isPrimaryOwner ? 'PRIMARY OWNER' : 'CHILD ADMIN'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '8px 10px', color: 'rgba(255,255,255,0.6)', fontSize: '0.68rem' }}>
+                          {isPrimaryOwner ? 'Full Venue Control + Team Admin' : 'Bookings, Stations, Slots & Points Only'}
+                        </td>
+                        <td style={{ padding: '8px 10px' }}>
+                          <span style={{ color: member.isActive !== false ? '#4ade80' : '#f87171', fontWeight: 600 }}>
+                            {member.isActive !== false ? '● Active' : '○ Disabled'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '8px 10px', textAlign: 'right' }}>
+                          {isPrimaryOwner ? (
+                            <span style={{ fontSize: '0.66rem', color: 'rgba(255,255,255,0.35)' }}>Managed by Super Admin</span>
+                          ) : (
+                            <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
+                              <button
+                                onClick={() => handleToggleStaffStatus(member)}
+                                style={{
+                                  padding: '4px 7px',
+                                  borderRadius: 5,
+                                  background: 'rgba(255,255,255,0.06)',
+                                  border: '1px solid rgba(255,255,255,0.12)',
+                                  color: '#fff',
+                                  fontSize: '0.68rem',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {member.isActive !== false ? 'Disable' : 'Enable'}
+                              </button>
+                              <button
+                                onClick={() => handleDeleteStaff(member)}
+                                title="Remove Child Admin"
+                                style={{
+                                  padding: '4px 7px',
+                                  borderRadius: 5,
+                                  background: 'rgba(239,68,68,0.15)',
+                                  border: '1px solid rgba(239,68,68,0.3)',
+                                  color: '#f87171',
+                                  fontSize: '0.68rem',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Trash2 size={11} />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {venueAdmins.length === 0 && (
+                    <tr>
+                      <td colSpan={6} style={{ padding: '18px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
+                        No team members loaded yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
