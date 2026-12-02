@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { auth, adminGoogleProvider } from '../lib/firebase';
+import { createUserProfile, getUserProfile } from '../hooks/useUserProfile';
 import {
   listTenants, createTenant, updateTenant, rotateTenantKey, deactivateTenant,
   listAdminUsers, createAdminUser, updateAdminUser, deleteAdminUser,
@@ -102,6 +103,16 @@ export default function SuperAdminDashboard() {
       if (user?.email) {
         const email = user.email.toLowerCase().trim();
         if (SUPER_ADMIN_EMAILS.includes(email)) {
+          try {
+            const prof = await getUserProfile(user.uid).catch(() => null);
+            if (!prof || prof.role !== 'admin') {
+              await createUserProfile(user.uid, {
+                email: user.email,
+                name: prof?.name || user.displayName || '',
+                ...(prof ? {} : { phone: '' }),
+              }, 'admin');
+            }
+          } catch {}
           setCurrentUser(user);
           setAccessDeniedError(null);
         } else {
@@ -130,7 +141,7 @@ export default function SuperAdminDashboard() {
         listTenants().catch(() => []),
         listAdminUsers().catch(() => []),
         getAllBookings().catch(() => []),
-        getStations().catch(() => ({ stations: [] })),
+        getStations(undefined, selectedTenantSlug || undefined).catch(() => ({ stations: [] })),
       ]);
       const tData = Array.isArray(tList) ? tList : [];
       setTenants(tData);
@@ -186,6 +197,17 @@ export default function SuperAdminDashboard() {
       loadPlatformData();
     }
   }, [currentUser]);
+
+  // Refetch venue-specific stations whenever Super Admin switches Selected Venue
+  useEffect(() => {
+    if (!currentUser || !selectedTenantSlug) return;
+    getStations(undefined, selectedTenantSlug)
+      .then((sList) => {
+        const list = Array.isArray(sList?.stations) ? sList.stations : Array.isArray(sList) ? sList : [];
+        setStationsList(list);
+      })
+      .catch(() => {});
+  }, [currentUser, selectedTenantSlug]);
 
   // Google Login Handler
   const handleGoogleLogin = async () => {
@@ -263,7 +285,7 @@ export default function SuperAdminDashboard() {
     }
     if (!window.confirm(`Are you sure you want to revoke admin rights for ${email}?`)) return;
     try {
-      await deleteAdminUser(id);
+      await deleteAdminUser(id, email);
       setActionSuccess(`Revoked admin rights for ${email}`);
       await loadPlatformData();
     } catch (err) {
@@ -274,7 +296,10 @@ export default function SuperAdminDashboard() {
   // Toggle Admin Active Status
   const handleToggleAdminStatus = async (admin) => {
     try {
-      await updateAdminUser(admin.id, { isActive: !admin.isActive });
+      await updateAdminUser(admin.dbId || admin.email, {
+        isActive: !admin.isActive,
+        email: admin.email,
+      });
       await loadPlatformData();
     } catch (err) {
       setActionError(err.message || 'Failed to update admin');
@@ -306,10 +331,11 @@ export default function SuperAdminDashboard() {
           return;
         }
       }
-      await updateAdminUser(editingAdmin.id || editingAdmin.email, {
+      await updateAdminUser(editingAdmin.dbId || editingAdmin.email, {
         name: editAdminName.trim() || undefined,
         role: editAdminRole,
         tenantSlug: finalSlug,
+        email: editingAdmin.email,
       });
       registerDynamicAdmin(editingAdmin.email, editAdminRole, finalSlug, editAdminName.trim());
       setActionSuccess(`Updated permissions for ${editingAdmin.email}`);
@@ -428,8 +454,9 @@ export default function SuperAdminDashboard() {
   const openSlotManagement = async (station) => {
     setSlotStation(station);
     setSlotsLoading(true);
+    const venueSlug = station?.tenantSlug || selectedTenantSlug || undefined;
     try {
-      const res = await getStationSlots(station.id, slotDate);
+      const res = await getStationSlots(station.id, slotDate, venueSlug);
       setStationSlots(res.slots || []);
     } catch (err) {
       console.error(err);
@@ -442,8 +469,9 @@ export default function SuperAdminDashboard() {
     setSlotDate(newDate);
     if (!slotStation) return;
     setSlotsLoading(true);
+    const venueSlug = slotStation?.tenantSlug || selectedTenantSlug || undefined;
     try {
-      const res = await getStationSlots(slotStation.id, newDate);
+      const res = await getStationSlots(slotStation.id, newDate, venueSlug);
       setStationSlots(res.slots || []);
     } catch (err) {
       console.error(err);
@@ -454,14 +482,15 @@ export default function SuperAdminDashboard() {
 
   const handleBlockSlot = async (slot) => {
     if (!slotStation) return;
+    const venueSlug = slotStation?.tenantSlug || selectedTenantSlug || undefined;
     try {
       await blockStationSlot(slotStation.id, {
         date: slotDate,
         slot,
         reason: blockReason || 'Routine Maintenance',
         adminEmail: currentUser?.email || 'superadmin@platform.internal',
-      });
-      const res = await getStationSlots(slotStation.id, slotDate);
+      }, venueSlug);
+      const res = await getStationSlots(slotStation.id, slotDate, venueSlug);
       setStationSlots(res.slots || []);
       await loadPlatformData();
     } catch (err) {
@@ -471,12 +500,13 @@ export default function SuperAdminDashboard() {
 
   const handleUnblockSlot = async (slot) => {
     if (!slotStation) return;
+    const venueSlug = slotStation?.tenantSlug || selectedTenantSlug || undefined;
     try {
       await unblockStationSlot(slotStation.id, {
         date: slotDate,
         slot,
-      });
-      const res = await getStationSlots(slotStation.id, slotDate);
+      }, venueSlug);
+      const res = await getStationSlots(slotStation.id, slotDate, venueSlug);
       setStationSlots(res.slots || []);
       await loadPlatformData();
     } catch (err) {
@@ -1097,7 +1127,7 @@ export default function SuperAdminDashboard() {
                               </button>
                             ) : (
                               <button
-                                onClick={() => handleDeleteAdmin(admin.id, admin.email)}
+                                onClick={() => handleDeleteAdmin(admin.dbId || admin.id, admin.email)}
                                 title="Revoke Admin"
                                 style={{
                                   padding: '4px 7px',

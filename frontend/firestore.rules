@@ -2,69 +2,156 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ── Users ──────────────────────────────────────────────────────────────
-    // Read/write own profile only. Admin can read all profiles.
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-      allow read: if request.auth != null
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    // ── Stations ───────────────────────────────────────────────────────────
-    // Public read (live availability). Admin write only.
-    match /stations/{stationId} {
+    function emailLower() {
+      return request.auth != null && request.auth.token.email != null
+        ? request.auth.token.email.lower()
+        : '';
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        emailLower() in ['ayanmalaviya111@gmail.com']
+        || (emailLower() != ''
+            && exists(/databases/$(database)/documents/admin_users/$(emailLower()))
+            && get(/databases/$(database)/documents/admin_users/$(emailLower())).data.get('role', '') == 'super_admin'
+            && get(/databases/$(database)/documents/admin_users/$(emailLower())).data.get('isActive', true) != false)
+      );
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (isSignedIn() && (
+        emailLower() in ['ayanmalaviya10@gmail.com']
+        || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin')
+        || (emailLower() != ''
+            && exists(/databases/$(database)/documents/admin_users/$(emailLower()))
+            && get(/databases/$(database)/documents/admin_users/$(emailLower())).data.get('isActive', true) != false)
+      ));
+    }
+
+    // ── Platform Admin Registry ────────────────────────────────────────────
+    // Readable for role resolution at login; writable by Super Admins only.
+    match /admin_users/{email} {
       allow read: if true;
-      allow write: if request.auth != null
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    // ── Bookings ───────────────────────────────────────────────────────────
-    // Authenticated users can create bookings.
-    // Users can only read their own bookings.
-    // Admin can read and write all bookings.
-    match /bookings/{bookingId} {
-      allow create: if request.auth != null
-        && request.resource.data.uid == request.auth.uid;
-
-      allow read: if request.auth != null
-        && (
-          resource.data.uid == request.auth.uid
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
-        );
-
-      allow update, delete: if request.auth != null
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    // ── Payments ───────────────────────────────────────────────────────────
-    // Authenticated users can create payment records.
-    // Users can read their own payment records.
-    // Admin can read and write all payment records.
-    match /payments/{paymentId} {
-      allow create: if request.auth != null
-        && request.resource.data.uid == request.auth.uid;
-
-      allow read: if request.auth != null
-        && (
-          resource.data.uid == request.auth.uid
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
-        );
-
-      allow update, delete: if request.auth != null
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      allow write: if isSuperAdmin();
     }
 
     // ── Multi-Tenant Venues & Micro-Sites ──────────────────────────────────
-    match /tenants/{slug} {
+    match /tenants/{tenantId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if isSuperAdmin();
+
+      match /stations/{stationId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+
+      match /blocked_slots/{slotId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+
+      match /settings/{docId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+
+      match /bookings/{bookingId} {
+        allow read: if true;
+        allow create: if isSignedIn();
+        allow update, delete: if isAdmin() || (isSignedIn() && (
+          resource.data.get('uid', '') == request.auth.uid
+          || resource.data.get('userId', '') == request.auth.uid
+          || resource.data.get('customerEmail', '') == emailLower()
+        ));
+      }
+
+      match /wallets/{email} {
+        allow read, write: if isAdmin() || (isSignedIn() && emailLower() == email.lower());
+      }
+
+      match /point_transactions/{txId} {
+        allow read: if isAdmin() || (isSignedIn() && (
+          resource.data.get('userEmail', '') == emailLower()
+          || resource.data.get('email', '') == emailLower()
+        ));
+        allow create: if isAdmin() || (isSignedIn() && (
+          request.resource.data.get('userEmail', '') == emailLower()
+          || request.resource.data.get('email', '') == emailLower()
+        ));
+        allow update, delete: if isAdmin();
+      }
     }
 
-    // ── Admin Users & Venue Owners ──────────────────────────────────────────
-    match /admin_users/{email} {
+    // ── Stations & Floorplan (Root Collection) ─────────────────────────────
+    match /stations/{stationId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
 
+    match /venues/{venueId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /{allChildren=**} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+    }
+
+    match /blocked_slots/{slotId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ── Users ──────────────────────────────────────────────────────────────
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isSignedIn() && (
+        (request.auth.uid == uid && (
+          request.resource.data.get('role', '') != 'admin'
+          || isAdmin()
+        ))
+        || isAdmin()
+      );
+    }
+
+    // ── Bookings ───────────────────────────────────────────────────────────
+    match /bookings/{bookingId} {
+      allow read: if true;
+      allow create: if isSignedIn();
+      allow update, delete: if isAdmin() || (isSignedIn() && (
+        resource.data.get('uid', '') == request.auth.uid
+        || resource.data.get('userId', '') == request.auth.uid
+        || resource.data.get('customerEmail', '') == emailLower()
+      ));
+    }
+
+    // ── Payments & Wallets ─────────────────────────────────────────────────
+    match /payments/{paymentId} {
+      allow create: if isSignedIn() && (request.resource.data.get('uid', '') == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource.data.get('uid', '') == request.auth.uid || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    match /wallets/{email} {
+      allow read, write: if isAdmin() || (isSignedIn() && emailLower() == email.lower());
+    }
+
+    match /point_transactions/{txId} {
+      allow read: if isAdmin() || (isSignedIn() && (
+        resource.data.get('userEmail', '') == emailLower()
+        || resource.data.get('email', '') == emailLower()
+      ));
+      allow create: if isAdmin() || (isSignedIn() && (
+        request.resource.data.get('userEmail', '') == emailLower()
+        || request.resource.data.get('email', '') == emailLower()
+      ));
+      allow update, delete: if isAdmin();
+    }
   }
 }

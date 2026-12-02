@@ -9,7 +9,6 @@ import {
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { auth, adminGoogleProvider } from '../lib/firebase';
 import { createUserProfile, getUserProfile } from '../hooks/useUserProfile';
-import { updateUserProfile } from '../hooks/useUsers';
 import {
   getStations, createStation, updateStation, deleteStation,
   getStationSlots, blockStationSlot, unblockStationSlot,
@@ -133,14 +132,13 @@ export default function ClientVenuePortal() {
         if (isAuthorizedClientAdmin(user.email) || role.isSuperAdmin || (role.isClientAdmin && (!role.allowedTenant || role.allowedTenant === currentVenueSlug || role.allowedTenant === 'gamezone' || currentVenueSlug === 'gamezone'))) {
           // Synchronize admin role in Firestore user document so Cloud Firestore security rules permit station writes
           try {
-            const prof = await getUserProfile(user.uid);
-            if (!prof) {
+            const prof = await getUserProfile(user.uid).catch(() => null);
+            if (!prof || prof.role !== 'admin') {
               await createUserProfile(user.uid, {
                 email: user.email,
-                name: user.displayName || '',
+                name: prof?.name || user.displayName || '',
+                ...(prof ? {} : { phone: '' }),
               }, 'admin');
-            } else if (prof.role !== 'admin') {
-              await updateUserProfile(user.uid, { role: 'admin' });
             }
           } catch (pErr) {
             console.warn('[ClientVenuePortal] Admin role sync warning:', pErr.message);
@@ -217,20 +215,7 @@ export default function ClientVenuePortal() {
       const email = result.user?.email || '';
       const role = await resolveUserRole(email);
       if (isAuthorizedClientAdmin(email) || role.isSuperAdmin || (role.isClientAdmin && (!role.allowedTenant || role.allowedTenant === currentVenueSlug || role.allowedTenant === 'gamezone' || currentVenueSlug === 'gamezone'))) {
-        // Synchronize admin role in Firestore user document so Cloud Firestore security rules permit station writes
-        try {
-          const prof = await getUserProfile(result.user.uid);
-          if (!prof) {
-            await createUserProfile(result.user.uid, {
-              email: result.user.email,
-              name: result.user.displayName || '',
-            }, 'admin');
-          } else if (prof.role !== 'admin') {
-            await updateUserProfile(result.user.uid, { role: 'admin' });
-          }
-        } catch (pErr) {
-          console.warn('[ClientVenuePortal] Admin role sync warning:', pErr.message);
-        }
+        // onAuthStateChanged synchronizes the Firestore admin role cleanly without concurrent duplicate writes
         setCurrentUser(result.user);
         setAuthError(null);
       } else {
@@ -281,6 +266,7 @@ export default function ClientVenuePortal() {
           name: formName.trim(),
           type: formType,
           hourlyRate: Number(formRate),
+          stationNumber: stations.length + 1,
           specs: formSpecs.trim() || null,
           availableGames,
         });

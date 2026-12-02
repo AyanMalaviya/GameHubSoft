@@ -13,7 +13,7 @@ import { auth, db } from './firebase';
 import { signOut } from 'firebase/auth';
 import { collection, doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { getStoredVenueSlug } from '../config/clientConfig';
-import { SUPER_ADMIN_EMAILS, CLIENT_ADMINS } from '../config/rolesConfig';
+import { SUPER_ADMIN_EMAILS, CLIENT_ADMINS, registerDynamicAdmin } from '../config/rolesConfig';
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 const API_KEY = import.meta.env.VITE_API_KEY ?? null;
@@ -55,14 +55,35 @@ async function getIdToken() {
   }
 }
 
-async function request(method, path, body = undefined) {
+// Helper: strip undefined fields before writing to Firestore Web SDK
+function cleanFirestoreData(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.map(cleanFirestoreData);
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) {
+      out[k] = (v && typeof v === 'object' && !(v instanceof Date)) ? cleanFirestoreData(v) : v;
+    }
+  }
+  return out;
+}
+
+function buildPersistError(actionLabel, remoteErr, fsErr) {
+  const details = [
+    remoteErr ? `Backend API: ${remoteErr.message}` : null,
+    fsErr ? `Firestore: ${fsErr.message}` : null,
+  ].filter(Boolean).join(' | ');
+  return new Error(`Failed to save ${actionLabel}. ${details}`);
+}
+
+async function request(method, path, body = undefined, tenantOverride = undefined) {
   // Skip localhost backend calls on HTTPS deployments to avoid mixed-content errors
   if (typeof window !== 'undefined' && window.location.protocol === 'https:' && BASE_URL.includes('localhost')) {
     throw new Error('Localhost backend not reachable from HTTPS production');
   }
 
   const token = await getIdToken();
-  const currentTenant = getStoredVenueSlug();
+  const currentTenant = tenantOverride || getStoredVenueSlug();
 
   const headers = {
     'Content-Type': 'application/json',
@@ -110,21 +131,21 @@ async function request(method, path, body = undefined) {
 
 // ── Convenience wrappers ──────────────────────────────────────────────────────
 
-const get   = (path)       => request('GET',    path);
-const post  = (path, body) => request('POST',   path, body);
-const patch = (path, body) => request('PATCH',  path, body);
-const put   = (path, body) => request('PUT',    path, body);
-const del   = (path)       => request('DELETE', path);
+const get   = (path, tenant)       => request('GET',    path, undefined, tenant);
+const post  = (path, body, tenant) => request('POST',   path, body, tenant);
+const patch = (path, body, tenant) => request('PATCH',  path, body, tenant);
+const put   = (path, body, tenant) => request('PUT',    path, body, tenant);
+const del   = (path, tenant)       => request('DELETE', path, undefined, tenant);
 
 // ── Exported named API functions ──────────────────────────────────────────────
 
 // Stations (Multi-Tenant & Cloud Synchronized across all devices)
-export const getStations = async (date) => {
-  const currentTenant = getStoredVenueSlug() || 'gamezone';
+export const getStations = async (date, tenantOverride) => {
+  const currentTenant = tenantOverride || getStoredVenueSlug() || 'gamezone';
   const targetDate = date || new Date().toISOString().split('T')[0];
   let backendStations = [];
   try {
-    const res = await get(`/v1/stations${date ? `?date=${encodeURIComponent(date)}` : ''}`);
+    const res = await get(`/v1/stations${date ? `?date=${encodeURIComponent(date)}` : ''}`, currentTenant);
     if (Array.isArray(res?.stations)) backendStations = res.stations;
     else if (Array.isArray(res)) backendStations = res;
   } catch {}
@@ -280,17 +301,17 @@ export const getStation = async (id) => {
   return all.stations.find(s => String(s.id) === String(id)) || null;
 };
 
-export const createStation = async (data) => {
-  const currentTenant = getStoredVenueSlug() || 'gamezone';
+export const createStation = async (data, tenantOverride) => {
+  const currentTenant = tenantOverride || data.tenantId || getStoredVenueSlug() || 'gamezone';
   const stationId = data.id || `st_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   const cleanName = (data.name && !String(data.name).startsWith('st_'))
-    ? data.name
+    ? String(data.name).trim()
     : (data.stationNumber ? `Station ${data.stationNumber}` : 'Gaming Station');
-  const newStation = {
+  const newStation = cleanFirestoreData({
     id: stationId,
     tenantId: currentTenant,
     name: cleanName,
-    stationNumber: data.stationNumber || undefined,
+    stationNumber: data.stationNumber ?? null,
     type: data.type || 'ps5',
     hourlyRate: Number(data.hourlyRate) || 100,
     specs: data.specs || null,
@@ -301,74 +322,119 @@ export const createStation = async (data) => {
     isActive: data.isActive !== false,
     coordinates: data.coordinates || { x: 50, y: 50 },
     createdAt: new Date().toISOString(),
-  };
+  });
+
+  let remoteOk = false;
+  let remoteErr = null;
+  let fsOk = false;
+  let fsErr = null;
 
   // 1. Attempt backend
   try {
-    const remote = await post('/v1/stations', { ...data, id: stationId });
+    const remote = await post('/v1/stations', { ...data, name: cleanName, id: stationId }, currentTenant);
     if (remote && remote.id) newStation.id = remote.id;
-  } catch {}
+    remoteOk = true;
+  } catch (err) {
+    remoteErr = err;
+  }
 
   // 2. Write to Firestore (Cloud Database - synced to all devices)
   if (db) {
-    // Primary: Root /stations collection (allowed by cloud firestore rules)
+    const fsPayload = cleanFirestoreData(newStation);
     try {
-      await setDoc(doc(db, 'stations', String(newStation.id)), newStation, { merge: true });
+      await setDoc(doc(db, 'stations', String(newStation.id)), fsPayload, { merge: true });
+      fsOk = true;
     } catch (rootErr) {
+      fsErr = rootErr;
       console.warn('[api] Firestore setDoc root stations error:', rootErr.message);
     }
-    // Secondary: Tenant subcollection
     try {
-      await setDoc(doc(db, 'tenants', currentTenant, 'stations', String(newStation.id)), newStation, { merge: true });
+      await setDoc(doc(db, 'tenants', currentTenant, 'stations', String(newStation.id)), fsPayload, { merge: true });
+      fsOk = true;
     } catch {}
+  }
+
+  if (!remoteOk && !fsOk) {
+    throw buildPersistError('station', remoteErr, fsErr);
   }
 
   return newStation;
 };
 
-export const updateStation = async (id, data) => {
-  const currentTenant = getStoredVenueSlug() || 'gamezone';
+export const updateStation = async (id, data, tenantOverride) => {
+  const currentTenant = tenantOverride || getStoredVenueSlug() || 'gamezone';
   const stationId = String(id);
+  const cleanData = cleanFirestoreData(data);
+
+  let remoteOk = false;
+  let remoteErr = null;
+  let fsOk = false;
+  let fsErr = null;
 
   // 1. Attempt backend
   try {
-    await patch(`/v1/stations/${stationId}`, data);
-  } catch {}
+    await patch(`/v1/stations/${stationId}`, cleanData, currentTenant);
+    remoteOk = true;
+  } catch (err) {
+    remoteErr = err;
+  }
 
   // 2. Write to Firestore (Cloud Database - synced to all devices)
   if (db) {
     try {
-      await setDoc(doc(db, 'stations', stationId), data, { merge: true });
+      await setDoc(doc(db, 'stations', stationId), cleanData, { merge: true });
+      fsOk = true;
     } catch (rootErr) {
+      fsErr = rootErr;
       console.warn('[api] Firestore updateDoc root station error:', rootErr.message);
     }
     try {
-      await setDoc(doc(db, 'tenants', currentTenant, 'stations', stationId), data, { merge: true });
+      await setDoc(doc(db, 'tenants', currentTenant, 'stations', stationId), cleanData, { merge: true });
+      fsOk = true;
     } catch {}
   }
 
-  return { success: true, id: stationId, ...data };
+  if (!remoteOk && !fsOk) {
+    throw buildPersistError('station update', remoteErr, fsErr);
+  }
+
+  return { success: true, id: stationId, ...cleanData };
 };
 
-export const deleteStation = async (id) => {
-  const currentTenant = getStoredVenueSlug() || 'gamezone';
+export const deleteStation = async (id, tenantOverride) => {
+  const currentTenant = tenantOverride || getStoredVenueSlug() || 'gamezone';
   const stationId = String(id);
+
+  let remoteOk = false;
+  let remoteErr = null;
+  let fsOk = false;
+  let fsErr = null;
 
   // 1. Attempt backend
   try {
-    await del(`/v1/stations/${stationId}`);
-  } catch {}
+    await del(`/v1/stations/${stationId}`, currentTenant);
+    remoteOk = true;
+  } catch (err) {
+    remoteErr = err;
+  }
 
   // 2. Delete from Firestore (Cloud Database - synced to all devices)
   if (db) {
     try {
       await deleteDoc(doc(db, 'stations', stationId));
+      fsOk = true;
     } catch (rootErr) {
+      fsErr = rootErr;
       console.warn('[api] Firestore deleteDoc root station error:', rootErr.message);
     }
     try {
       await deleteDoc(doc(db, 'tenants', currentTenant, 'stations', stationId));
+      fsOk = true;
     } catch {}
+  }
+
+  if (!remoteOk && !fsOk) {
+    throw buildPersistError('station deletion', remoteErr, fsErr);
   }
 
   return { success: true };
@@ -404,6 +470,8 @@ export const getFloorplanPositions = async (slug) => {
 
 export const saveFloorplanPositions = async (slug, positions, userEmail) => {
   const currentTenant = slug || getStoredVenueSlug() || 'gamezone';
+  let fsOk = false;
+  let fsErr = null;
 
   // Save directly to Firestore (Cloud Database - synced across all devices)
   if (db) {
@@ -414,7 +482,9 @@ export const saveFloorplanPositions = async (slug, positions, userEmail) => {
         updatedAt: new Date().toISOString(),
         updatedBy: userEmail || 'admin',
       }, { merge: true });
+      fsOk = true;
     } catch (rootErr) {
+      fsErr = rootErr;
       console.warn('[api] saveFloorplanPositions root firestore error:', rootErr.message);
     }
 
@@ -423,7 +493,8 @@ export const saveFloorplanPositions = async (slug, positions, userEmail) => {
       const stationUpdates = Object.entries(positions).map(([stId, coords]) => {
         return setDoc(doc(db, 'stations', String(stId)), { coordinates: coords }, { merge: true });
       });
-      await Promise.allSettled(stationUpdates);
+      const results = await Promise.allSettled(stationUpdates);
+      if (results.some(r => r.status === 'fulfilled')) fsOk = true;
     } catch (stErr) {
       console.warn('[api] saveFloorplanPositions station update error:', stErr.message);
     }
@@ -435,12 +506,18 @@ export const saveFloorplanPositions = async (slug, positions, userEmail) => {
         updatedAt: new Date().toISOString(),
         updatedBy: userEmail || 'admin',
       }, { merge: true });
+      fsOk = true;
     } catch {}
     try {
       await setDoc(doc(db, 'venues', currentTenant), {
         floorplanPositions: positions,
       }, { merge: true });
+      fsOk = true;
     } catch {}
+  }
+
+  if (!fsOk) {
+    throw buildPersistError('floorplan positions', null, fsErr);
   }
 
   return { success: true, positions };
@@ -453,8 +530,8 @@ const DEFAULT_TIME_SLOTS = [
   '18:00 - 19:00', '19:00 - 20:00', '20:00 - 21:00', '21:00 - 22:00',
 ];
 
-export const getStationSlots = async (id, date) => {
-  const currentTenant = getStoredVenueSlug() || 'gamezone';
+export const getStationSlots = async (id, date, tenantOverride) => {
+  const currentTenant = tenantOverride || getStoredVenueSlug() || 'gamezone';
   const targetDate = date || new Date().toISOString().split('T')[0];
   const stationId = String(id);
 
@@ -558,8 +635,8 @@ export const getStationSlots = async (id, date) => {
   return { stationId, date: targetDate, slots };
 };
 
-export const blockStationSlot = async (id, data) => {
-  const currentTenant = getStoredVenueSlug() || 'gamezone';
+export const blockStationSlot = async (id, data, tenantOverride) => {
+  const currentTenant = tenantOverride || getStoredVenueSlug() || 'gamezone';
   const stationId = String(id);
   const targetDate = data.date || new Date().toISOString().split('T')[0];
   const slotKey = `${stationId}_${targetDate}_${(data.slot || '').replace(/\s+/g, '_')}`;
@@ -575,21 +652,36 @@ export const blockStationSlot = async (id, data) => {
     createdAt: new Date().toISOString(),
   };
 
+  let remoteOk = false;
+  let remoteErr = null;
+  let fsOk = false;
+  let fsErr = null;
+
   // 1. Try remote backend
   try {
-    await post(`/v1/stations/${stationId}/slots/block`, data);
-  } catch {}
+    await post(`/v1/stations/${stationId}/slots/block`, data, currentTenant);
+    remoteOk = true;
+  } catch (err) {
+    remoteErr = err;
+  }
 
   // 2. Save directly to Firestore (Cloud Database - synced across all devices)
   if (db) {
     try {
       await setDoc(doc(db, 'blocked_slots', slotKey), blockRecord, { merge: true });
+      fsOk = true;
     } catch (err) {
+      fsErr = err;
       console.warn('[api] blockStationSlot root firestore error:', err.message);
     }
     try {
       await setDoc(doc(db, 'tenants', currentTenant, 'blocked_slots', slotKey), blockRecord, { merge: true });
+      fsOk = true;
     } catch {}
+  }
+
+  if (!remoteOk && !fsOk) {
+    throw buildPersistError('slot block', remoteErr, fsErr);
   }
 
   // 3. Dispatch event
@@ -600,27 +692,42 @@ export const blockStationSlot = async (id, data) => {
   return { success: true, block: blockRecord };
 };
 
-export const unblockStationSlot = async (id, data) => {
-  const currentTenant = getStoredVenueSlug() || 'gamezone';
+export const unblockStationSlot = async (id, data, tenantOverride) => {
+  const currentTenant = tenantOverride || getStoredVenueSlug() || 'gamezone';
   const stationId = String(id);
   const targetDate = data.date || new Date().toISOString().split('T')[0];
   const slotKey = `${stationId}_${targetDate}_${(data.slot || '').replace(/\s+/g, '_')}`;
 
+  let remoteOk = false;
+  let remoteErr = null;
+  let fsOk = false;
+  let fsErr = null;
+
   // 1. Try remote backend
   try {
-    await post(`/v1/stations/${stationId}/slots/unblock`, data);
-  } catch {}
+    await post(`/v1/stations/${stationId}/slots/unblock`, data, currentTenant);
+    remoteOk = true;
+  } catch (err) {
+    remoteErr = err;
+  }
 
   // 2. Remove directly from Firestore (Cloud Database - synced across all devices)
   if (db) {
     try {
       await deleteDoc(doc(db, 'blocked_slots', slotKey));
+      fsOk = true;
     } catch (err) {
+      fsErr = err;
       console.warn('[api] unblockStationSlot root firestore error:', err.message);
     }
     try {
       await deleteDoc(doc(db, 'tenants', currentTenant, 'blocked_slots', slotKey));
+      fsOk = true;
     } catch {}
+  }
+
+  if (!remoteOk && !fsOk) {
+    throw buildPersistError('slot unblock', remoteErr, fsErr);
   }
 
   // 3. Dispatch event
@@ -1249,6 +1356,9 @@ async function masterRequest(method, path, body = undefined) {
     'Content-Type': 'application/json',
     'Authorization': `Bearer ${MASTER_KEY}`,
   };
+  if (auth.currentUser?.email) {
+    headers['X-Admin-Email'] = auth.currentUser.email;
+  }
   const response = await fetch(`${BASE_URL}${path}`, {
     method,
     headers,
@@ -1294,34 +1404,47 @@ export const listTenants = async () => {
 export const createTenant = async (data) => {
   const slug = data.slug.toLowerCase().trim();
   const apiKey = data.apiKey || 'ghs_live_key_' + Math.random().toString(36).substring(2, 10);
-  const newRecord = {
+  const newRecord = cleanFirestoreData({
     id: slug,
     slug,
     name: data.name,
     customDomain: data.customDomain || null,
-    ownerEmail: data.ownerEmail || null,
+    ownerEmail: data.ownerEmail ? data.ownerEmail.toLowerCase().trim() : null,
     allowedOrigins: data.allowedOrigins || ['*'],
     description: data.description || null,
     city: data.city || null,
     apiKey,
     isActive: true,
     createdAt: new Date().toISOString(),
-  };
+  });
+
+  let remoteErr = null;
+  let fsErr = null;
+  let saved = false;
 
   try {
     const remote = await masterRequest('POST', '/v1/tenants', data);
     if (remote && remote.apiKey) newRecord.apiKey = remote.apiKey;
-  } catch {}
+    saved = true;
+  } catch (err) {
+    remoteErr = err;
+  }
 
   if (db) {
     try {
       await setDoc(doc(db, 'tenants', slug), newRecord, { merge: true });
+      saved = true;
     } catch (dbErr) {
+      fsErr = dbErr;
       console.warn('[api] Firestore setDoc tenants:', dbErr.message);
     }
   }
 
-  // Automatically register venue owner as client_admin in cloud Firestore
+  if (!saved) {
+    throw buildPersistError('venue', remoteErr, fsErr);
+  }
+
+  // Automatically register venue owner as client_admin in cloud Firestore / Neon
   if (data.ownerEmail) {
     try {
       await createAdminUser({
@@ -1339,16 +1462,34 @@ export const createTenant = async (data) => {
 };
 
 export const updateTenant = async (slug, data) => {
+  let remoteErr = null;
+  let fsErr = null;
+  let saved = false;
+
   try {
     await masterRequest('PATCH', `/v1/tenants/${slug}`, data);
-  } catch {}
+    saved = true;
+  } catch (err) {
+    remoteErr = err;
+  }
 
   if (db) {
     try {
-      await setDoc(doc(db, 'tenants', slug), data, { merge: true });
+      const cleanPayload = cleanFirestoreData({
+        ...data,
+        ...(data.ownerEmail ? { ownerEmail: data.ownerEmail.toLowerCase().trim() } : {}),
+        updatedAt: new Date().toISOString(),
+      });
+      await setDoc(doc(db, 'tenants', slug), cleanPayload, { merge: true });
+      saved = true;
     } catch (err) {
+      fsErr = err;
       console.warn('[api] Firestore setDoc tenant error:', err.message);
     }
+  }
+
+  if (!saved) {
+    throw buildPersistError('venue update', remoteErr, fsErr);
   }
 
   // Automatically register / update venue owner as client_admin if ownerEmail was set
@@ -1370,25 +1511,58 @@ export const updateTenant = async (slug, data) => {
 
 export const rotateTenantKey = async (slug) => {
   const newKey = 'ghs_live_key_' + Math.random().toString(36).substring(2, 10);
+  let remoteErr = null;
+  let fsErr = null;
+
   try {
     const res = await masterRequest('POST', `/v1/tenants/${slug}/rotate-key`);
-    if (res && res.apiKey) return res;
-  } catch {}
+    if (res && res.apiKey) {
+      if (db) {
+        try { await setDoc(doc(db, 'tenants', slug), { apiKey: res.apiKey }, { merge: true }); } catch {}
+      }
+      return res;
+    }
+  } catch (err) {
+    remoteErr = err;
+  }
 
   if (db) {
-    try { await updateDoc(doc(db, 'tenants', slug), { apiKey: newKey }); } catch {}
+    try {
+      await setDoc(doc(db, 'tenants', slug), { apiKey: newKey }, { merge: true });
+      return { slug, apiKey: newKey };
+    } catch (err) {
+      fsErr = err;
+    }
   }
-  return { slug, apiKey: newKey };
+
+  throw buildPersistError('API key rotation', remoteErr, fsErr);
 };
 
 export const deactivateTenant = async (slug) => {
+  let remoteErr = null;
+  let fsErr = null;
+  let saved = false;
+
   try {
     await masterRequest('DELETE', `/v1/tenants/${slug}`);
-  } catch {}
+    saved = true;
+  } catch (err) {
+    remoteErr = err;
+  }
 
   if (db) {
-    try { await deleteDoc(doc(db, 'tenants', slug)); } catch {}
+    try {
+      await deleteDoc(doc(db, 'tenants', slug));
+      saved = true;
+    } catch (err) {
+      fsErr = err;
+    }
   }
+
+  if (!saved) {
+    throw buildPersistError('venue removal', remoteErr, fsErr);
+  }
+
   return { success: true };
 };
 
@@ -1441,12 +1615,25 @@ export const listAdminUsers = async () => {
     }
   });
 
-  // 3. Merge Firestore and backend records (overriding with cloud details)
+  // 3. Merge Firestore and backend records (preserving backend UUID as dbId)
   [...backendAdmins, ...firestoreAdmins].forEach(a => {
     if (a && a.email) {
       const norm = a.email.toLowerCase().trim();
       const existing = map.get(norm) || {};
-      map.set(norm, { ...existing, ...a, id: norm, email: norm });
+      const resolvedTenantSlug = a.tenantSlug || a.tenant?.slug || existing.tenantSlug || null;
+      const dbId = existing.dbId || (a.id && !String(a.id).includes('@') ? a.id : undefined);
+      const merged = {
+        ...existing,
+        ...a,
+        id: norm,
+        dbId,
+        email: norm,
+        tenantSlug: resolvedTenantSlug,
+      };
+      map.set(norm, merged);
+      if (merged.isActive !== false && (merged.role === 'client_admin' || merged.role === 'super_admin')) {
+        registerDynamicAdmin(norm, merged.role, merged.tenantSlug, merged.name);
+      }
     }
   });
 
@@ -1455,7 +1642,7 @@ export const listAdminUsers = async () => {
 
 export const createAdminUser = async (data) => {
   const email = data.email.toLowerCase().trim();
-  const newRecord = {
+  const newRecord = cleanFirestoreData({
     id: email,
     email,
     name: data.name || email.split('@')[0],
@@ -1463,42 +1650,106 @@ export const createAdminUser = async (data) => {
     tenantSlug: data.tenantSlug || null,
     isActive: true,
     createdAt: new Date().toISOString(),
-  };
+  });
+
+  let remoteErr = null;
+  let fsErr = null;
+  let saved = false;
 
   try {
-    await masterRequest('POST', '/v1/admin/users', data);
-  } catch {}
+    const remote = await masterRequest('POST', '/v1/admin/users', { ...data, email });
+    if (remote && remote.id && !String(remote.id).includes('@')) {
+      newRecord.dbId = remote.id;
+    }
+    saved = true;
+  } catch (err) {
+    remoteErr = err;
+  }
 
   if (db) {
     try {
-      await setDoc(doc(db, 'admin_users', email), newRecord, { merge: true });
+      await setDoc(doc(db, 'admin_users', email), cleanFirestoreData(newRecord), { merge: true });
+      saved = true;
     } catch (dbErr) {
+      fsErr = dbErr;
       console.warn('[api] Firestore setDoc admin_users:', dbErr.message);
     }
   }
 
+  if (!saved) {
+    throw buildPersistError('admin user', remoteErr, fsErr);
+  }
+
+  registerDynamicAdmin(email, newRecord.role, newRecord.tenantSlug, newRecord.name);
   return newRecord;
 };
 
-export const updateAdminUser = async (id, data) => {
-  try {
-    await masterRequest('PATCH', `/v1/admin/users/${id}`, data);
-  } catch {}
+export const updateAdminUser = async (idOrEmail, data) => {
+  const rawId = String(idOrEmail || '').trim();
+  const normEmail = (data?.email || (rawId.includes('@') ? rawId : '')).toLowerCase().trim();
+  let remoteErr = null;
+  let fsErr = null;
+  let saved = false;
 
-  if (db) {
-    try { await setDoc(doc(db, 'admin_users', id), data, { merge: true }); } catch {}
+  try {
+    await masterRequest('PATCH', `/v1/admin/users/${encodeURIComponent(rawId)}`, data);
+    saved = true;
+  } catch (err) {
+    remoteErr = err;
   }
 
-  return { success: true, id, ...data };
+  if (db && normEmail) {
+    try {
+      const cleanPayload = cleanFirestoreData({
+        ...data,
+        email: normEmail,
+        updatedAt: new Date().toISOString(),
+      });
+      await setDoc(doc(db, 'admin_users', normEmail), cleanPayload, { merge: true });
+      saved = true;
+    } catch (err) {
+      fsErr = err;
+      console.warn('[api] Firestore update admin_users:', err.message);
+    }
+  }
+
+  if (!saved) {
+    throw buildPersistError('admin user update', remoteErr, fsErr);
+  }
+
+  if (normEmail && data?.role) {
+    registerDynamicAdmin(normEmail, data.role, data.tenantSlug, data.name);
+  }
+
+  return { success: true, id: normEmail || rawId, ...data };
 };
 
-export const deleteAdminUser = async (id) => {
-  try {
-    await masterRequest('DELETE', `/v1/admin/users/${id}`);
-  } catch {}
+export const deleteAdminUser = async (idOrEmail, emailHint = undefined) => {
+  const rawId = String(idOrEmail || '').trim();
+  const normEmail = (emailHint || (rawId.includes('@') ? rawId : '')).toLowerCase().trim();
+  let remoteErr = null;
+  let fsErr = null;
+  let saved = false;
 
-  if (db) {
-    try { await deleteDoc(doc(db, 'admin_users', id)); } catch {}
+  try {
+    await masterRequest('DELETE', `/v1/admin/users/${encodeURIComponent(rawId)}`);
+    saved = true;
+  } catch (err) {
+    remoteErr = err;
+  }
+
+  if (db && normEmail) {
+    try {
+      await deleteDoc(doc(db, 'admin_users', normEmail));
+      saved = true;
+    } catch (err) {
+      fsErr = err;
+      console.warn('[api] Firestore delete admin_users:', err.message);
+    }
+  }
+
+  if (!saved) {
+    throw buildPersistError('admin user removal', remoteErr, fsErr);
   }
 
   return { success: true };

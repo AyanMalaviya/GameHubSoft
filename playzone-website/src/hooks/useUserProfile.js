@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
 /**
@@ -14,17 +14,19 @@ export async function getUserProfile(uid) {
  * Create a new Firestore user doc.
  * role defaults to 'member' — pass 'admin' explicitly when needed.
  */
-export async function createUserProfile(uid, data, role = 'member') {
+export async function createUserProfile(uid, data = {}, role = 'member') {
   const ref = doc(db, 'users', uid);
-  await setDoc(ref, {
-    name:      data.name  || '',
-    email:     data.email || '',
-    phone:     data.phone || '',
-    hasPhone:  !!(data.phone && data.phone.trim()),
-    role,
-    createdAt: new Date(),
-  });
-  // Users sheet sync removed — Firestore is the single source of truth for users.
+  const payload = {
+    name: data?.name || '',
+    email: data?.email || '',
+    role: role || 'member',
+    updatedAt: new Date(),
+  };
+  if (data?.phone !== undefined) {
+    payload.phone = data.phone || '';
+    payload.hasPhone = !!(data.phone && String(data.phone).trim());
+  }
+  await setDoc(ref, payload, { merge: true });
 }
 
 /**
@@ -32,8 +34,7 @@ export async function createUserProfile(uid, data, role = 'member') {
  */
 export async function savePhoneNumber(uid, phone) {
   const ref = doc(db, 'users', uid);
-  await updateDoc(ref, { phone, hasPhone: true });
-  // Sheet sync removed — phone is stored in Firestore only.
+  await setDoc(ref, { phone: phone || '', hasPhone: !!(phone && String(phone).trim()) }, { merge: true });
 }
 
 /**

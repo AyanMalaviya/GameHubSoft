@@ -10,7 +10,7 @@ import {
 import { auth, googleProvider, adminGoogleProvider } from '../lib/firebase';
 import { createUserProfile, getUserProfile, savePhoneNumber } from './useUserProfile';
 import useAuthStore from '../store/authStore';
-import { getUserRole } from '../config/rolesConfig';
+import { resolveUserRole } from '../config/rolesConfig';
 
 // ─── Email login ──────────────────────────────────────────────────────────────
 export async function loginWithEmail(email, password) {
@@ -98,28 +98,40 @@ export function useAuthListener() {
       if (firebaseUser) {
         setUser(firebaseUser);
         try {
-          const roleInfo = getUserRole(firebaseUser.email);
-          let prof = await getUserProfile(firebaseUser.uid);
+          const roleInfo = await resolveUserRole(firebaseUser.email);
+          let prof = null;
+          try {
+            prof = await getUserProfile(firebaseUser.uid);
+          } catch (pErr) {
+            console.warn('[useAuthListener] profile fetch warning:', pErr.message);
+          }
 
           // Synchronize admin role in Firestore so security rules permit writes
           if (roleInfo.isSuperAdmin || roleInfo.isClientAdmin) {
-            if (!prof) {
-              await createUserProfile(firebaseUser.uid, {
-                email: firebaseUser.email,
-                name: firebaseUser.displayName || '',
-              }, 'admin');
-              prof = { role: 'admin' };
-            } else if (prof.role !== 'admin') {
-              const { updateUserProfile } = await import('./useUsers');
-              await updateUserProfile(firebaseUser.uid, { role: 'admin' });
-              prof.role = 'admin';
+            try {
+              if (!prof) {
+                await createUserProfile(firebaseUser.uid, {
+                  email: firebaseUser.email,
+                  name: firebaseUser.displayName || '',
+                  phone: '',
+                }, 'admin');
+                prof = { role: 'admin' };
+              } else if (prof.role !== 'admin') {
+                await createUserProfile(firebaseUser.uid, {
+                  email: firebaseUser.email,
+                  name: prof.name || firebaseUser.displayName || '',
+                }, 'admin');
+                prof = { ...prof, role: 'admin' };
+              }
+            } catch (syncErr) {
+              console.warn('[useAuthListener] admin role sync warning:', syncErr.message);
             }
           }
 
           setRole(prof?.role ?? (roleInfo.isSuperAdmin || roleInfo.isClientAdmin ? 'admin' : null));
           setPhone(prof?.phone ?? null);
         } catch (err) {
-          console.warn('[useAuthListener] profile fetch failed:', err.message);
+          console.warn('[useAuthListener] role resolution failed:', err.message);
           setRole(null);
           setPhone(null);
         }

@@ -43,10 +43,11 @@ export default function StationLayout() {
   const [themeAccent, setThemeAccent] = useState(clientConfig.accentColor || '#7c3aed');
 
   const user = useAuthStore(s => s.user);
+  const storeRole = useAuthStore(s => s.role);
 
   // Role resolution: Admin vs Regular Viewer
-  const userRole = useMemo(() => getUserRole(user?.email), [user?.email]);
-  const isAdmin = Boolean(userRole.isSuperAdmin || userRole.isClientAdmin);
+  const userRole = useMemo(() => getUserRole(user?.email), [user?.email, storeRole]);
+  const isAdmin = Boolean(storeRole === 'admin' || userRole.isSuperAdmin || userRole.isClientAdmin);
 
   // ── Floor Plan Coordinates & Repositioning Engine ──
   const [positions, setPositions] = useState({});

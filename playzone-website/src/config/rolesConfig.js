@@ -111,14 +111,17 @@ export async function resolveUserRole(email) {
       const adminDoc = await getDoc(doc(db, 'admin_users', normalized));
       if (adminDoc.exists()) {
         const data = adminDoc.data();
-        registerDynamicAdmin(normalized, data.role || 'client_admin', data.tenantSlug, data.name);
-        return getUserRole(normalized);
+        if (data.isActive !== false) {
+          const slug = data.tenantSlug || data.tenant?.slug || null;
+          registerDynamicAdmin(normalized, data.role || 'client_admin', slug, data.name);
+          return getUserRole(normalized);
+        }
       }
 
       const snap = await getDocs(collection(db, 'tenants'));
       for (const d of snap.docs) {
         const t = d.data();
-        if (t.ownerEmail && t.ownerEmail.toLowerCase().trim() === normalized) {
+        if (t.isActive !== false && t.ownerEmail && t.ownerEmail.toLowerCase().trim() === normalized) {
           registerDynamicAdmin(normalized, 'client_admin', d.id, t.name);
           return getUserRole(normalized);
         }
@@ -126,6 +129,23 @@ export async function resolveUserRole(email) {
     } catch (err) {
       console.warn('[rolesConfig] Firestore role resolution warning:', err.message);
     }
+  }
+
+  // Fallback to backend API when reachable (if Firestore rules or cache haven't synced)
+  const baseUrl = import.meta.env?.VITE_API_URL ?? 'http://localhost:8080';
+  if (!(typeof window !== 'undefined' && window.location.protocol === 'https:' && baseUrl.includes('localhost'))) {
+    try {
+      const resp = await fetch(`${baseUrl}/v1/admin/users/me?email=${encodeURIComponent(normalized)}`);
+      if (resp.ok) {
+        const json = await resp.json();
+        const me = json.data !== undefined ? json.data : json;
+        if (me?.isAdmin && me.role) {
+          const slug = me.tenantSlug || me.tenant?.slug || null;
+          registerDynamicAdmin(normalized, me.role, slug, me.name);
+          return getUserRole(normalized);
+        }
+      }
+    } catch {}
   }
 
   return getUserRole(normalized);
