@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ShieldCheck, ShieldAlert, LogOut, Loader2, Building2,
-  Users, Gamepad2, Clock, CheckCircle2, AlertTriangle,
-  Plus, Trash2, Key, RefreshCw, Download, FileSpreadsheet,
-  Lock, Unlock, Check, ChevronDown, CheckSquare, Edit3,
+  ShieldCheck, LogOut, Loader2, Building2,
+  Users, CheckCircle2, AlertTriangle,
+  Plus, Trash2, Key, RefreshCw,
+  Lock, Check, Edit3, Save, Copy, Server, Database, Globe,
 } from 'lucide-react';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { auth, adminGoogleProvider } from '../lib/firebase';
@@ -12,9 +12,6 @@ import { createUserProfile, getUserProfile } from '../hooks/useUserProfile';
 import {
   listTenants, createTenant, updateTenant, rotateTenantKey, deactivateTenant,
   listAdminUsers, createAdminUser, updateAdminUser, deleteAdminUser,
-  getAllBookings, downloadReportCsv, getStations, createStation,
-  updateStation, deleteStation, getStationSlots, blockStationSlot,
-  unblockStationSlot,
 } from '../lib/api';
 import SuperAdminNavbar from '../components/SuperAdminNavbar';
 import { registerDynamicAdmin } from '../config/rolesConfig';
@@ -48,17 +45,17 @@ export default function SuperAdminDashboard() {
   const [authBusy, setAuthBusy] = useState(false);
   const [accessDeniedError, setAccessDeniedError] = useState(null);
 
-  const [activeTab, setActiveTab] = useState('admins'); // 'admins' | 'venues' | 'stations' | 'bookings'
+  const [activeTab, setActiveTab] = useState('admins'); // 'admins' | 'venues'
 
   // Data states
   const [tenants, setTenants] = useState([]);
   const [adminsList, setAdminsList] = useState([]);
-  const [bookingsList, setBookingsList] = useState([]);
-  const [stationsList, setStationsList] = useState([]);
-  const [selectedTenantSlug, setSelectedTenantSlug] = useState('');
   const [loadingData, setLoadingData] = useState(false);
   const [actionSuccess, setActionSuccess] = useState(null);
   const [actionError, setActionError] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
+  const [rotatingSlug, setRotatingSlug] = useState(null);
+  const [revealedKeys, setRevealedKeys] = useState({});
 
   // Admin creation form
   const [newAdminEmail, setNewAdminEmail] = useState('');
@@ -73,6 +70,7 @@ export default function SuperAdminDashboard() {
   const [newTenantName, setNewTenantName] = useState('');
   const [newTenantDomain, setNewTenantDomain] = useState('');
   const [newTenantOwner, setNewTenantOwner] = useState('');
+  const [newTenantOrigins, setNewTenantOrigins] = useState('*');
   const [creatingTenant, setCreatingTenant] = useState(false);
 
   // Admin Edit Modal state
@@ -88,14 +86,8 @@ export default function SuperAdminDashboard() {
   const [editTenantName, setEditTenantName] = useState('');
   const [editTenantDomain, setEditTenantDomain] = useState('');
   const [editTenantOwner, setEditTenantOwner] = useState('');
+  const [editTenantOrigins, setEditTenantOrigins] = useState('*');
   const [savingTenantEdit, setSavingTenantEdit] = useState(false);
-
-  // Slot Management Modal state
-  const [slotStation, setSlotStation] = useState(null);
-  const [slotDate, setSlotDate] = useState(new Date().toISOString().split('T')[0]);
-  const [stationSlots, setStationSlots] = useState([]);
-  const [slotsLoading, setSlotsLoading] = useState(false);
-  const [blockReason, setBlockReason] = useState('Routine Maintenance');
 
   // Monitor Firebase Auth state directly (synchronized across devices via Firebase Auth)
   useEffect(() => {
@@ -137,11 +129,9 @@ export default function SuperAdminDashboard() {
     setLoadingData(true);
     setActionError(null);
     try {
-      const [tList, aList, bList, sList] = await Promise.all([
+      const [tList, aList] = await Promise.all([
         listTenants().catch(() => []),
         listAdminUsers().catch(() => []),
-        getAllBookings().catch(() => []),
-        getStations(undefined, selectedTenantSlug || undefined).catch(() => ({ stations: [] })),
       ]);
       const tData = Array.isArray(tList) ? tList : [];
       setTenants(tData);
@@ -179,10 +169,7 @@ export default function SuperAdminDashboard() {
       });
 
       setAdminsList(Array.from(adminMap.values()));
-      setBookingsList(Array.isArray(bList) ? bList : []);
-      setStationsList(Array.isArray(sList?.stations) ? sList.stations : Array.isArray(sList) ? sList : []);
       if (tData.length > 0) {
-        setSelectedTenantSlug(prev => prev || tData[0].slug);
         setNewAdminTenant(prev => prev || tData[0].slug);
       }
     } catch (err) {
@@ -197,17 +184,6 @@ export default function SuperAdminDashboard() {
       loadPlatformData();
     }
   }, [currentUser]);
-
-  // Refetch venue-specific stations whenever Super Admin switches Selected Venue
-  useEffect(() => {
-    if (!currentUser || !selectedTenantSlug) return;
-    getStations(undefined, selectedTenantSlug)
-      .then((sList) => {
-        const list = Array.isArray(sList?.stations) ? sList.stations : Array.isArray(sList) ? sList : [];
-        setStationsList(list);
-      })
-      .catch(() => {});
-  }, [currentUser, selectedTenantSlug]);
 
   // Google Login Handler
   const handleGoogleLogin = async () => {
@@ -354,6 +330,7 @@ export default function SuperAdminDashboard() {
     setEditTenantName(tenant.name || '');
     setEditTenantDomain(tenant.customDomain || '');
     setEditTenantOwner(tenant.ownerEmail || '');
+    setEditTenantOrigins(Array.isArray(tenant.allowedOrigins) ? tenant.allowedOrigins.join(', ') : '*');
   };
 
   const handleSaveEditTenant = async (e) => {
@@ -363,10 +340,15 @@ export default function SuperAdminDashboard() {
     setActionError(null);
     try {
       const ownerEmail = editTenantOwner.trim().toLowerCase() || null;
+      const allowedOrigins = editTenantOrigins
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
       await updateTenant(editingTenant.slug, {
         name: editTenantName.trim(),
         customDomain: editTenantDomain.trim() || null,
         ownerEmail,
+        allowedOrigins: allowedOrigins.length > 0 ? allowedOrigins : ['*'],
       });
 
       // Ensure Venue Owner is automatically registered as client_admin
@@ -381,30 +363,60 @@ export default function SuperAdminDashboard() {
         } catch {}
       }
 
-      setActionSuccess(`Venue '${editTenantName.trim()}' updated successfully!`);
+      setActionSuccess(`Website '${editTenantName.trim()}' updated successfully!`);
       setEditingTenant(null);
       await loadPlatformData();
     } catch (err) {
-      setActionError(err.message || 'Failed to update venue');
+      setActionError(err.message || 'Failed to update website');
     } finally {
       setSavingTenantEdit(false);
     }
   };
 
   const handleDeleteTenant = async (tenant) => {
-    if (!window.confirm(`Delete venue '${tenant.name}' (${tenant.slug})? This will deactivate the venue.`)) return;
+    if (!window.confirm(`Deactivate website '${tenant.name}' (${tenant.slug})?`)) return;
     setActionError(null);
     setActionSuccess(null);
     try {
       await deactivateTenant(tenant.slug);
-      setActionSuccess(`Venue '${tenant.name}' deleted successfully!`);
+      setActionSuccess(`Website '${tenant.name}' removed.`);
       await loadPlatformData();
     } catch (err) {
-      setActionError(err.message || 'Failed to delete venue');
+      setActionError(err.message || 'Failed to remove website');
     }
   };
 
-  // Create Venue / Tenant (Automatically registers Owner as Venue Admin)
+  const handleCopyText = async (keyId, text, label) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(keyId);
+      setActionSuccess(`Copied ${label} to clipboard.`);
+      setTimeout(() => setCopiedId(prev => (prev === keyId ? null : prev)), 2000);
+    } catch {
+      setActionError('Clipboard copy failed.');
+    }
+  };
+
+  const handleRotateKey = async (tenant) => {
+    if (!window.confirm(`Rotate backend API key for '${tenant.name}' (${tenant.slug})? The old key will stop working immediately.`)) return;
+    setRotatingSlug(tenant.slug);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const res = await rotateTenantKey(tenant.slug);
+      if (res?.apiKey) {
+        setRevealedKeys(prev => ({ ...prev, [tenant.slug]: res.apiKey }));
+        setActionSuccess(`Rotated backend API key for '${tenant.slug}': ${res.apiKey}`);
+      }
+      await loadPlatformData();
+    } catch (err) {
+      setActionError(err.message || 'Failed to rotate API key');
+    } finally {
+      setRotatingSlug(null);
+    }
+  };
+
+  // Create Website / Tenant (Provisions Backend API key + Firestore access + registers Owner)
   const handleCreateTenant = async (e) => {
     e.preventDefault();
     if (!newTenantSlug.trim() || !newTenantName.trim()) return;
@@ -416,13 +428,21 @@ export default function SuperAdminDashboard() {
       const name = newTenantName.trim();
       const domain = newTenantDomain.trim() || undefined;
       const ownerEmail = newTenantOwner.trim().toLowerCase() || undefined;
+      const allowedOrigins = newTenantOrigins
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
 
-      await createTenant({
+      const created = await createTenant({
         slug,
         name,
         customDomain: domain,
         ownerEmail,
+        allowedOrigins: allowedOrigins.length > 0 ? allowedOrigins : ['*'],
       });
+      if (created?.apiKey) {
+        setRevealedKeys(prev => ({ ...prev, [slug]: created.apiKey }));
+      }
 
       if (ownerEmail) {
         try {
@@ -433,84 +453,21 @@ export default function SuperAdminDashboard() {
             tenantSlug: slug,
           });
         } catch {}
-        setActionSuccess(`Venue '${name}' provisioned and '${ownerEmail}' automatically registered as Venue Admin!`);
+        setActionSuccess(`Website '${name}' provisioned with Firestore + Backend access for '${ownerEmail}'.`);
       } else {
-        setActionSuccess(`Venue '${name}' provisioned successfully!`);
+        setActionSuccess(`Website '${name}' provisioned successfully!`);
       }
 
       setNewTenantSlug('');
       setNewTenantName('');
       setNewTenantDomain('');
       setNewTenantOwner('');
+      setNewTenantOrigins('*');
       await loadPlatformData();
     } catch (err) {
-      setActionError(err.message || 'Failed to provision venue');
+      setActionError(err.message || 'Failed to provision website');
     } finally {
       setCreatingTenant(false);
-    }
-  };
-
-  // Load slots for selected station and date
-  const openSlotManagement = async (station) => {
-    setSlotStation(station);
-    setSlotsLoading(true);
-    const venueSlug = station?.tenantSlug || selectedTenantSlug || undefined;
-    try {
-      const res = await getStationSlots(station.id, slotDate, venueSlug);
-      setStationSlots(res.slots || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSlotsLoading(false);
-    }
-  };
-
-  const handleDateChange = async (newDate) => {
-    setSlotDate(newDate);
-    if (!slotStation) return;
-    setSlotsLoading(true);
-    const venueSlug = slotStation?.tenantSlug || selectedTenantSlug || undefined;
-    try {
-      const res = await getStationSlots(slotStation.id, newDate, venueSlug);
-      setStationSlots(res.slots || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSlotsLoading(false);
-    }
-  };
-
-  const handleBlockSlot = async (slot) => {
-    if (!slotStation) return;
-    const venueSlug = slotStation?.tenantSlug || selectedTenantSlug || undefined;
-    try {
-      await blockStationSlot(slotStation.id, {
-        date: slotDate,
-        slot,
-        reason: blockReason || 'Routine Maintenance',
-        adminEmail: currentUser?.email || 'superadmin@platform.internal',
-      }, venueSlug);
-      const res = await getStationSlots(slotStation.id, slotDate, venueSlug);
-      setStationSlots(res.slots || []);
-      await loadPlatformData();
-    } catch (err) {
-      alert(err.message || 'Failed to block slot');
-    }
-  };
-
-  const handleUnblockSlot = async (slot) => {
-    if (!slotStation) return;
-    const venueSlug = slotStation?.tenantSlug || selectedTenantSlug || undefined;
-    try {
-      await unblockStationSlot(slotStation.id, {
-        date: slotDate,
-        slot,
-      }, venueSlug);
-      const res = await getStationSlots(slotStation.id, slotDate, venueSlug);
-      setStationSlots(res.slots || []);
-      await loadPlatformData();
-    } catch (err) {
-      alert(err.message || 'Failed to unblock slot');
     }
   };
 
@@ -643,7 +600,7 @@ export default function SuperAdminDashboard() {
               </span>
             </div>
             <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.72rem', marginTop: 3 }}>
-              Master Control Console • Super Admin Session
+              Client Management &amp; Website Provisioning • Firestore &amp; Backend Access Control
             </p>
           </div>
 
@@ -729,7 +686,7 @@ export default function SuperAdminDashboard() {
           </div>
         )}
 
-        {/* Navigation Tabs */}
+        {/* Navigation Tabs — Restricted strictly to Client & Website Access Management */}
         <div className="adm-tabs-row" style={{ display: 'flex', gap: 6, borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 8, marginBottom: 18, overflowX: 'auto', whiteSpace: 'nowrap' }}>
           <button
             onClick={() => setActiveTab('admins')}
@@ -749,7 +706,7 @@ export default function SuperAdminDashboard() {
             }}
           >
             <Users size={14} />
-            <span>Admins ({adminsList.length})</span>
+            <span>Clients &amp; Access ({adminsList.length})</span>
           </button>
 
           <button
@@ -769,50 +726,8 @@ export default function SuperAdminDashboard() {
               flexShrink: 0,
             }}
           >
-            <Building2 size={14} />
-            <span>Venues ({tenants.length})</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('stations')}
-            style={{
-              padding: '6px 12px',
-              borderRadius: 6,
-              border: 'none',
-              background: activeTab === 'stations' ? 'rgba(56,189,248,0.2)' : 'transparent',
-              color: activeTab === 'stations' ? '#38bdf8' : 'rgba(255,255,255,0.6)',
-              fontWeight: 700,
-              fontSize: '0.74rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              flexShrink: 0,
-            }}
-          >
-            <Gamepad2 size={14} />
-            <span>Stations & Slots</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('bookings')}
-            style={{
-              padding: '6px 12px',
-              borderRadius: 6,
-              border: 'none',
-              background: activeTab === 'bookings' ? 'rgba(234,179,8,0.2)' : 'transparent',
-              color: activeTab === 'bookings' ? '#fbbf24' : 'rgba(255,255,255,0.6)',
-              fontWeight: 700,
-              fontSize: '0.74rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              flexShrink: 0,
-            }}
-          >
-            <Clock size={14} />
-            <span>Bookings ({bookingsList.length})</span>
+            <Globe size={14} />
+            <span>Websites &amp; Keys ({tenants.length})</span>
           </button>
         </div>
 
@@ -1086,11 +1001,26 @@ export default function SuperAdminDashboard() {
                         </td>
                         <td style={{ padding: '8px 10px' }}>
                           <span style={{ color: admin.isActive ? '#4ade80' : '#f87171', fontWeight: 600 }}>
-                            {admin.isActive ? '● Active' : '○ Disabled'}
+                            {admin.isActive ? '● Firestore + Backend' : '○ Disabled'}
                           </span>
                         </td>
                         <td style={{ padding: '8px 10px', textAlign: 'right' }}>
                           <div style={{ display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
+                            <button
+                              onClick={() => handleStartEditAdmin(admin)}
+                              title="Edit Access"
+                              style={{
+                                padding: '4px 7px',
+                                borderRadius: 5,
+                                background: 'rgba(124,58,237,0.15)',
+                                border: '1px solid rgba(124,58,237,0.3)',
+                                color: '#c4b5fd',
+                                fontSize: '0.68rem',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Edit
+                            </button>
                             <button
                               onClick={() => handleToggleAdminStatus(admin)}
                               title={admin.isActive ? 'Disable Admin' : 'Enable Admin'}
@@ -1275,6 +1205,29 @@ export default function SuperAdminDashboard() {
                 </div>
 
                 <div>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                    ALLOWED ORIGINS (CORS)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="https://site.com, * "
+                    value={newTenantOrigins}
+                    onChange={(e) => setNewTenantOrigins(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '7px 10px',
+                      borderRadius: 6,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      color: '#fff',
+                      fontSize: '0.75rem',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div>
                   <button
                     type="submit"
                     disabled={creatingTenant}
@@ -1295,15 +1248,18 @@ export default function SuperAdminDashboard() {
                     }}
                   >
                     {creatingTenant ? <Loader2 size={13} className="adm-spin" /> : <Building2 size={13} />}
-                    Provision Venue
+                    Provision Website
                   </button>
                 </div>
               </form>
             </div>
 
-            {/* Venues Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
-              {tenants.map((t) => (
+            {/* Websites & Infrastructure Access Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: 12 }}>
+              {tenants.map((t) => {
+                const liveApiKey = revealedKeys[t.slug] || t.apiKey || null;
+                const envSnippet = `VITE_TENANT_ID=${t.slug}\nVITE_API_KEY=${liveApiKey || '<rotate-key-to-view>'}`;
+                return (
                 <div
                   key={t.id || t.slug}
                   style={{
@@ -1333,20 +1289,51 @@ export default function SuperAdminDashboard() {
                     </span>
                   </div>
 
-                  <div style={{ marginTop: 10, fontSize: '0.72rem', color: 'rgba(255,255,255,0.7)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <div>
-                      🌐 Domain: <strong>{t.customDomain || `${t.slug}.myarcade.in`}</strong>
+                  <div style={{ marginTop: 10, fontSize: '0.72rem', color: 'rgba(255,255,255,0.7)', display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <Globe size={12} color="#38bdf8" />
+                      <span>Domain: <strong>{t.customDomain || `${t.slug}.myarcade.in`}</strong></span>
                     </div>
-                    <div>
-                      👤 Owner: <strong>{t.ownerEmail || 'Unassigned'}</strong>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <Users size={12} color="#f472b6" />
+                      <span>Client Admin: <strong>{t.ownerEmail || 'Unassigned'}</strong></span>
                     </div>
-                    <div style={{ display: 'flex', gap: 12, marginTop: 2 }}>
-                      <span>🎮 Stations: <strong>{t.stationsCount ?? 0}</strong></span>
-                      <span>📅 Bookings: <strong>{t.bookingsCount ?? 0}</strong></span>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, background: 'rgba(255,255,255,0.03)', padding: '5px 8px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.68rem' }}>
+                        <Database size={12} color="#fbbf24" />
+                        Firestore: <code style={{ color: '#fde68a' }}>tenants/{t.slug}</code>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(`fs-${t.slug}`, `tenants/${t.slug}`, `Firestore path for ${t.slug}`)}
+                        style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 2 }}
+                        title="Copy Firestore path"
+                      >
+                        {copiedId === `fs-${t.slug}` ? <Check size={12} color="#4ade80" /> : <Copy size={12} />}
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, background: 'rgba(255,255,255,0.03)', padding: '5px 8px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.68rem', overflow: 'hidden' }}>
+                        <Server size={12} color="#4ade80" />
+                        API Key: <code style={{ color: '#86efac', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap', maxWidth: 150 }}>{liveApiKey || 'Hashed (rotate to reveal)'}</code>
+                      </span>
+                      {liveApiKey && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyText(`key-${t.slug}`, liveApiKey, `API Key for ${t.slug}`)}
+                          style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 2 }}
+                          title="Copy API Key"
+                        >
+                          {copiedId === `key-${t.slug}` ? <Check size={12} color="#4ade80" /> : <Copy size={12} />}
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '0.66rem', color: 'rgba(255,255,255,0.5)' }}>
+                      CORS Origins: <code style={{ color: '#cbd5e1' }}>{(t.allowedOrigins || ['*']).join(', ')}</code>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: 6, marginTop: 12, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 10 }}>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 12, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 10, flexWrap: 'wrap' }}>
                     <button
                       onClick={() => handleStartEditTenant(t)}
                       style={{
@@ -1365,11 +1352,52 @@ export default function SuperAdminDashboard() {
                         gap: 4,
                       }}
                     >
-                      <Edit3 size={12} /> Edit Venue
+                      <Edit3 size={12} /> Edit
+                    </button>
+                    <button
+                      onClick={() => handleRotateKey(t)}
+                      disabled={rotatingSlug === t.slug}
+                      title="Generate & persist a fresh backend API key"
+                      style={{
+                        padding: '5px 8px',
+                        borderRadius: 5,
+                        background: 'rgba(56,189,248,0.14)',
+                        border: '1px solid rgba(56,189,248,0.3)',
+                        color: '#38bdf8',
+                        fontSize: '0.7rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      {rotatingSlug === t.slug ? <Loader2 size={12} className="adm-spin" /> : <Key size={12} />}
+                      Rotate Key
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(`env-${t.slug}`, envSnippet, `.env snippet for ${t.slug}`)}
+                      title="Copy client .env variables"
+                      style={{
+                        padding: '5px 8px',
+                        borderRadius: 5,
+                        background: 'rgba(255,255,255,0.06)',
+                        border: '1px solid rgba(255,255,255,0.12)',
+                        color: '#e2e8f0',
+                        fontSize: '0.7rem',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      {copiedId === `env-${t.slug}` ? <Check size={12} color="#4ade80" /> : <Copy size={12} />}
+                      .env
                     </button>
                     <button
                       onClick={() => handleDeleteTenant(t)}
-                      title={`Delete venue ${t.name}`}
+                      title={`Deactivate website ${t.name}`}
                       style={{
                         padding: '5px 8px',
                         borderRadius: 5,
@@ -1383,417 +1411,194 @@ export default function SuperAdminDashboard() {
                         gap: 4,
                       }}
                     >
-                      <Trash2 size={12} /> Delete
+                      <Trash2 size={12} />
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
 
-        {/* ══════════ TAB 3: STATIONS & SLOT AVAILABILITY ══════════ */}
-        {activeTab === 'stations' && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.6)' }}>Select Venue:</span>
-                <select
-                  value={selectedTenantSlug}
-                  onChange={(e) => setSelectedTenantSlug(e.target.value)}
-                  style={{
-                    padding: '5px 10px',
-                    borderRadius: 6,
-                    background: '#151324',
-                    border: '1px solid rgba(255,255,255,0.15)',
-                    color: '#fff',
-                    fontSize: '0.74rem',
-                  }}
-                >
-                  {tenants.map((t) => (
-                    <option key={t.id || t.slug} value={t.slug}>
-                      {t.name} ({t.slug})
-                    </option>
-                  ))}
-                  {tenants.length === 0 && <option value="" disabled>No venues created yet</option>}
-                </select>
-              </div>
-            </div>
-
-            {/* Stations Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
-              {stationsList.map((st) => (
-                <div
-                  key={st.id}
-                  style={{
-                    padding: '14px 16px',
-                    borderRadius: 12,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div>
-                      <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#fff', margin: 0 }}>
-                        {st.name || st.stationName || (typeof st.stationNumber === 'number' ? `Station ${st.stationNumber}` : 'Station')}
-                      </h3>
-                      <div style={{ fontSize: '0.66rem', color: '#38bdf8', marginTop: 2 }}>
-                        {st.type.toUpperCase()} • ₹{st.hourlyRate}/hr
-                      </div>
-                    </div>
-                    <span
-                      style={{
-                        padding: '2px 7px',
-                        borderRadius: 5,
-                        fontSize: '0.6rem',
-                        fontWeight: 700,
-                        background: st.isActive ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
-                        color: st.isActive ? '#4ade80' : '#f87171',
-                      }}
-                    >
-                      {st.isActive ? 'ACTIVE' : 'INACTIVE'}
-                    </span>
-                  </div>
-
-                  {st.specs && (
-                    <div style={{ marginTop: 8, fontSize: '0.66rem', color: 'rgba(255,255,255,0.6)' }}>
-                      ⚡ {st.specs}
-                    </div>
-                  )}
-
-                  {st.availableGames && st.availableGames.length > 0 && (
-                    <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 3 }}>
-                      {st.availableGames.slice(0, 3).map((g, i) => (
-                        <span key={i} style={{ background: 'rgba(255,255,255,0.06)', padding: '2px 5px', borderRadius: 4, fontSize: '0.62rem', color: '#c4b5fd' }}>
-                          🎮 {g}
-                        </span>
-                      ))}
-                      {st.availableGames.length > 3 && (
-                        <span style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.4)', padding: '2px 3px' }}>
-                          +{st.availableGames.length - 3} more
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  <div style={{ marginTop: 12 }}>
-                    <button
-                      onClick={() => openSlotManagement(st)}
-                      style={{
-                        width: '100%',
-                        padding: '7px 10px',
-                        borderRadius: 6,
-                        border: '1px solid rgba(56,189,248,0.3)',
-                        background: 'rgba(56,189,248,0.12)',
-                        color: '#38bdf8',
-                        fontWeight: 700,
-                        fontSize: '0.74rem',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 5,
-                      }}
-                    >
-                      <Clock size={12} />
-                      Manage Slot Availability
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ══════════ TAB 4: GLOBAL BOOKINGS ══════════ */}
-        {activeTab === 'bookings' && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h2 style={{ fontSize: '0.92rem', fontWeight: 700, color: '#fff', margin: 0 }}>
-                Platform Bookings & Ledger
-              </h2>
-              <button
-                onClick={() => downloadReportCsv('bookings')}
-                style={{
-                  padding: '5px 10px',
-                  borderRadius: 6,
-                  background: 'rgba(34,197,94,0.15)',
-                  border: '1px solid rgba(34,197,94,0.3)',
-                  color: '#4ade80',
-                  fontSize: '0.72rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 5,
-                }}
-              >
-                <Download size={12} />
-                Export CSV
-              </button>
-            </div>
-
-            <div style={{ background: 'rgba(255,255,255,0.02)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.06)', overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.72rem' }}>
-                <thead>
-                  <tr style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.5)', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                    <th style={{ padding: '8px 10px' }}>BOOKING ID</th>
-                    <th style={{ padding: '8px 10px' }}>STATION</th>
-                    <th style={{ padding: '8px 10px' }}>DATE & SLOT</th>
-                    <th style={{ padding: '8px 10px' }}>CUSTOMER</th>
-                    <th style={{ padding: '8px 10px' }}>AMOUNT</th>
-                    <th style={{ padding: '8px 10px' }}>METHOD</th>
-                    <th style={{ padding: '8px 10px' }}>STATUS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {bookingsList.map((b) => (
-                    <tr key={b.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                      <td style={{ padding: '8px 10px', fontWeight: 600, color: '#fff' }}>
-                        GHS-{b.id.slice(0, 6).toUpperCase()}
-                      </td>
-                      <td style={{ padding: '8px 10px', color: '#c084fc' }}>
-                        {b.station?.name || 'Station'}
-                      </td>
-                      <td style={{ padding: '8px 10px', color: 'rgba(255,255,255,0.8)' }}>
-                        {b.date} • {b.slot}
-                      </td>
-                      <td style={{ padding: '8px 10px' }}>
-                        <div>{b.customerName || 'Walk-In'}</div>
-                        <div style={{ fontSize: '0.64rem', color: 'rgba(255,255,255,0.4)' }}>{b.customerEmail || b.customerPhone || '—'}</div>
-                      </td>
-                      <td style={{ padding: '8px 10px', fontWeight: 700, color: '#fbbf24' }}>
-                        ₹{Math.round(b.amount / 100)}
-                      </td>
-                      <td style={{ padding: '8px 10px', fontSize: '0.66rem', color: '#38bdf8' }}>
-                        {b.paymentMethod}
-                      </td>
-                      <td style={{ padding: '8px 10px' }}>
-                        <span
-                          style={{
-                            padding: '2px 7px',
-                            borderRadius: 5,
-                            fontSize: '0.62rem',
-                            fontWeight: 700,
-                            background: b.status === 'CONFIRMED' ? 'rgba(34,197,94,0.15)' : 'rgba(234,179,8,0.15)',
-                            color: b.status === 'CONFIRMED' ? '#4ade80' : '#fbbf24',
-                          }}
-                        >
-                          {b.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                  {bookingsList.length === 0 && (
-                    <tr>
-                      <td colSpan={7} style={{ padding: '20px', textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
-                        No bookings found on the platform yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* ══════════ SLOT AVAILABILITY MODAL ══════════ */}
-        {slotStation && (
+        {/* ══════════ EDIT ADMIN ACCESS MODAL ══════════ */}
+        {editingAdmin && (
           <div
             style={{
               position: 'fixed',
               inset: 0,
-              background: 'rgba(0,0,0,0.8)',
-              backdropFilter: 'blur(6px)',
-              zIndex: 9999,
+              background: 'rgba(0,0,0,0.75)',
+              backdropFilter: 'blur(5px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              zIndex: 9999,
               padding: 14,
             }}
           >
             <div
               style={{
-                width: 'min(580px, 100%)',
-                background: '#0d0d14',
-                border: '1px solid rgba(56,189,248,0.3)',
+                background: '#120f24',
+                border: '1px solid rgba(236,72,153,0.3)',
                 borderRadius: 14,
                 padding: '16px 18px',
-                boxShadow: '0 20px 60px rgba(0,0,0,0.9), 0 0 40px rgba(56,189,248,0.15)',
+                width: '100%',
+                maxWidth: 440,
+                boxShadow: '0 20px 40px rgba(0,0,0,0.6)',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <div>
-                  <h3 style={{ fontSize: '0.98rem', fontWeight: 700, color: '#fff', margin: 0 }}>
-                    Manage Slot Availability
+                  <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 700, color: '#fff' }}>
+                    Edit Client Access
                   </h3>
-                  <div style={{ fontSize: '0.7rem', color: '#38bdf8', marginTop: 2 }}>
-                    {slotStation.name || slotStation.stationName || (typeof slotStation.stationNumber === 'number' ? `Station ${slotStation.stationNumber}` : 'Station')} • ₹{slotStation.hourlyRate}/hr
-                  </div>
+                  <div style={{ fontSize: '0.68rem', color: '#f472b6', marginTop: 2 }}>{editingAdmin.email}</div>
                 </div>
                 <button
-                  onClick={() => setSlotStation(null)}
+                  type="button"
+                  onClick={() => setEditingAdmin(null)}
                   style={{
                     background: 'rgba(255,255,255,0.06)',
-                    border: 'none',
-                    color: '#fff',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    color: 'rgba(255,255,255,0.7)',
                     borderRadius: 6,
-                    padding: '4px 8px',
+                    padding: '3px 7px',
                     cursor: 'pointer',
-                    fontSize: '0.8rem',
                   }}
                 >
                   ✕
                 </button>
               </div>
-
-              {/* Date & Reason controls */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.64rem', color: 'rgba(255,255,255,0.5)', marginBottom: 3 }}>
-                    SELECT DATE
-                  </label>
-                  <input
-                    type="date"
-                    value={slotDate}
-                    onChange={(e) => handleDateChange(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '6px 8px',
-                      borderRadius: 6,
-                      background: 'rgba(255,255,255,0.06)',
-                      border: '1px solid rgba(255,255,255,0.15)',
-                      color: '#fff',
-                      fontSize: '0.74rem',
-                    }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.64rem', color: 'rgba(255,255,255,0.5)', marginBottom: 3 }}>
-                    BLOCK REASON (WHEN BLOCKING)
+              <form onSubmit={handleSaveEditAdmin}>
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
+                    DISPLAY NAME
                   </label>
                   <input
                     type="text"
-                    value={blockReason}
-                    onChange={(e) => setBlockReason(e.target.value)}
-                    placeholder="e.g. Maintenance, VIP Event"
+                    value={editAdminName}
+                    onChange={(e) => setEditAdminName(e.target.value)}
                     style={{
                       width: '100%',
-                      padding: '6px 8px',
+                      padding: '7px 10px',
                       borderRadius: 6,
                       background: 'rgba(255,255,255,0.06)',
                       border: '1px solid rgba(255,255,255,0.15)',
                       color: '#fff',
-                      fontSize: '0.74rem',
+                      fontSize: '0.75rem',
+                      boxSizing: 'border-box',
                     }}
                   />
                 </div>
-              </div>
-
-              {/* Slots Grid */}
-              <div style={{ maxHeight: 320, overflowY: 'auto', paddingRight: 4 }}>
-                {slotsLoading ? (
-                  <div style={{ textAlign: 'center', padding: '30px 0' }}>
-                    <Loader2 size={24} color="#38bdf8" className="adm-spin" />
-                  </div>
-                ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(115px, 1fr))', gap: 8 }}>
-                    {stationSlots.map((s) => (
-                      <div
-                        key={s.slot}
+                <div style={{ marginBottom: 10 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
+                    ACCESS ROLE
+                  </label>
+                  <select
+                    value={editAdminRole}
+                    onChange={(e) => setEditAdminRole(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '7px 10px',
+                      borderRadius: 6,
+                      background: '#151324',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      color: '#fff',
+                      fontSize: '0.75rem',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <option value="client_admin">Client Admin (Venue Owner)</option>
+                    <option value="super_admin">Platform Super Admin</option>
+                  </select>
+                </div>
+                {editAdminRole === 'client_admin' && (
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
+                      ASSIGNED WEBSITE SLUG
+                    </label>
+                    <select
+                      value={editAdminTenant}
+                      onChange={(e) => setEditAdminTenant(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '7px 10px',
+                        borderRadius: 6,
+                        background: '#151324',
+                        border: '1px solid rgba(255,255,255,0.15)',
+                        color: '#fff',
+                        fontSize: '0.75rem',
+                        boxSizing: 'border-box',
+                        marginBottom: editAdminTenant === '__custom__' ? 6 : 0,
+                      }}
+                    >
+                      {tenants.map((t) => (
+                        <option key={t.slug} value={t.slug}>{t.name} ({t.slug})</option>
+                      ))}
+                      <option value="__custom__">+ Custom Website Slug</option>
+                    </select>
+                    {(editAdminTenant === '__custom__' || !tenants.some(t => t.slug === editAdminTenant)) && (
+                      <input
+                        type="text"
+                        placeholder="e.g. myvenue"
+                        value={editCustomSlug}
+                        onChange={(e) => setEditCustomSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]/g, ''))}
                         style={{
-                          padding: '9px 8px',
-                          borderRadius: 8,
-                          textAlign: 'center',
-                          border: `1px solid ${
-                            s.status === 'blocked'
-                              ? 'rgba(234,179,8,0.4)'
-                              : s.status === 'booked'
-                              ? 'rgba(56,189,248,0.4)'
-                              : 'rgba(34,197,94,0.3)'
-                          }`,
-                          background:
-                            s.status === 'blocked'
-                              ? 'rgba(234,179,8,0.08)'
-                              : s.status === 'booked'
-                              ? 'rgba(56,189,248,0.08)'
-                              : 'rgba(34,197,94,0.08)',
+                          width: '100%',
+                          padding: '7px 10px',
+                          borderRadius: 6,
+                          background: '#151324',
+                          border: '1px solid #7c3aed',
+                          color: '#fff',
+                          fontSize: '0.75rem',
+                          boxSizing: 'border-box',
                         }}
-                      >
-                        <div style={{ fontSize: '0.76rem', fontWeight: 700, color: '#fff' }}>{s.slot}</div>
-                        <div
-                          style={{
-                            fontSize: '0.6rem',
-                            fontWeight: 700,
-                            marginTop: 3,
-                            color:
-                              s.status === 'blocked'
-                                ? '#fbbf24'
-                                : s.status === 'booked'
-                                ? '#38bdf8'
-                                : '#4ade80',
-                          }}
-                        >
-                          {s.status.toUpperCase()}
-                        </div>
-
-                        {s.status === 'available' && (
-                          <button
-                            onClick={() => handleBlockSlot(s.slot)}
-                            style={{
-                              marginTop: 6,
-                              width: '100%',
-                              padding: '4px',
-                              borderRadius: 5,
-                              border: '1px solid rgba(234,179,8,0.4)',
-                              background: 'rgba(234,179,8,0.15)',
-                              color: '#fbbf24',
-                              fontSize: '0.64rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 3,
-                            }}
-                          >
-                            <Lock size={10} /> Block
-                          </button>
-                        )}
-
-                        {s.status === 'blocked' && (
-                          <button
-                            onClick={() => handleUnblockSlot(s.slot)}
-                            style={{
-                              marginTop: 6,
-                              width: '100%',
-                              padding: '4px',
-                              borderRadius: 5,
-                              border: '1px solid rgba(34,197,94,0.4)',
-                              background: 'rgba(34,197,94,0.15)',
-                              color: '#4ade80',
-                              fontSize: '0.64rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 3,
-                            }}
-                          >
-                            <Unlock size={10} /> Open
-                          </button>
-                        )}
-
-                        {s.status === 'booked' && (
-                          <div style={{ marginTop: 6, fontSize: '0.62rem', color: 'rgba(255,255,255,0.5)' }}>
-                            {s.customerName || 'Customer'}
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                      />
+                    )}
                   </div>
                 )}
-              </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => setEditingAdmin(null)}
+                    style={{
+                      flex: 1,
+                      padding: '7px',
+                      borderRadius: 6,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      color: 'rgba(255,255,255,0.7)',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingAdminEdit}
+                    style={{
+                      flex: 2,
+                      padding: '7px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #ec4899 0%, #db2777 100%)',
+                      color: '#fff',
+                      fontSize: '0.76rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    {savingAdminEdit ? <Loader2 size={13} className="adm-spin" /> : <Save size={13} />}
+                    Save Access
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
@@ -1899,7 +1704,7 @@ export default function SuperAdminDashboard() {
                   />
                 </div>
 
-                <div style={{ marginBottom: 14 }}>
+                <div style={{ marginBottom: 10 }}>
                   <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
                     OWNER GOOGLE EMAIL (AUTO-REGISTERED AS VENUE ADMIN)
                   </label>
@@ -1921,8 +1726,31 @@ export default function SuperAdminDashboard() {
                     }}
                   />
                   <div style={{ fontSize: '0.64rem', color: 'rgba(255,255,255,0.4)', marginTop: 3 }}>
-                    💡 Updating the owner automatically grants Venue Admin privileges for this venue.
+                    💡 Updating the owner automatically grants Website Admin privileges for this site.
                   </div>
+                </div>
+
+                <div style={{ marginBottom: 14 }}>
+                  <label style={{ display: 'block', fontSize: '0.65rem', color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
+                    ALLOWED ORIGINS (CORS, COMMA-SEPARATED)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="https://site.com, *"
+                    value={editTenantOrigins}
+                    onChange={(e) => setEditTenantOrigins(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '7px 10px',
+                      borderRadius: 6,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.15)',
+                      color: '#fff',
+                      fontSize: '0.75rem',
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
                 </div>
 
                 <div style={{ display: 'flex', gap: 8 }}>

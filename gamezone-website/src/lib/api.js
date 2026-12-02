@@ -488,10 +488,18 @@ export const saveFloorplanPositions = async (slug, positions, userEmail) => {
       console.warn('[api] saveFloorplanPositions root firestore error:', rootErr.message);
     }
 
-    // 2. Update coordinates on each individual station document in /stations/{id}
+    // 2. Update coordinates / boxNumber on each individual station document in /stations/{id}
     try {
-      const stationUpdates = Object.entries(positions).map(([stId, coords]) => {
-        return setDoc(doc(db, 'stations', String(stId)), { coordinates: coords }, { merge: true });
+      const stationUpdates = Object.entries(positions).map(([stId, val]) => {
+        const boxNum = typeof val === 'number' ? val : (val?.boxNumber !== undefined ? Number(val.boxNumber) : undefined);
+        const payload = cleanFirestoreData({
+          ...(boxNum !== undefined ? { boxNumber: boxNum } : {}),
+          coordinates: typeof val === 'object' ? val : { boxNumber: val },
+        });
+        return Promise.allSettled([
+          setDoc(doc(db, 'stations', String(stId)), payload, { merge: true }),
+          setDoc(doc(db, 'tenants', currentTenant, 'stations', String(stId)), payload, { merge: true }),
+        ]);
       });
       const results = await Promise.allSettled(stationUpdates);
       if (results.some(r => r.status === 'fulfilled')) fsOk = true;

@@ -1,8 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   LayoutGrid, MapPin, Gamepad2, Search,
-  Move, Save, ArrowUp, ArrowDown, ArrowLeft, ArrowRight,
-  Loader2,
+  Move, Save, Loader2, Maximize2, X, Grid,
 } from 'lucide-react';
 import useStationsApi from '../hooks/useStationsApi';
 import StationCircle from '../components/StationCircle';
@@ -13,6 +12,76 @@ import { clientConfig, getStoredVenueSlug } from '../config/clientConfig';
 import useAuthStore from '../store/authStore';
 import { getUserRole } from '../config/rolesConfig';
 import { updateStation, getFloorplanPositions, saveFloorplanPositions } from '../lib/api';
+
+const STYLE_ID = 'gz-station-layout-styles';
+function injectLayoutStyles() {
+  if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
+  const s = document.createElement('style');
+  s.id = STYLE_ID;
+  s.textContent = `
+    .gz-box-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: minmax(112px, auto);
+      gap: 10px;
+      width: 100%;
+    }
+    @media (min-width: 640px) {
+      .gz-box-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+    }
+    @media (min-width: 960px) {
+      .gz-box-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-auto-rows: minmax(126px, 1fr);
+        gap: 14px;
+      }
+    }
+
+    .gz-box-grid--fullscreen {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    @media (min-width: 960px) {
+      .gz-box-grid--fullscreen {
+        grid-auto-rows: minmax(110px, 1fr);
+      }
+    }
+
+    /* Native top-layer Fullscreen Dialog + Modal Scroll Containment */
+    .gz-floorplan-dialog {
+      margin: auto;
+      padding: 0;
+      border: 1px solid rgba(168, 85, 247, 0.38);
+      border-radius: 20px;
+      background: #0a0812;
+      color: #e2e8f0;
+      width: min(96dvw, 1620px);
+      height: min(94dvh, 960px);
+      max-width: none;
+      max-height: none;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85), 0 0 50px rgba(124, 58, 237, 0.24);
+    }
+    .gz-floorplan-dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    .gz-floorplan-dialog:modal {
+      overscroll-behavior: contain;
+    }
+    .gz-floorplan-dialog::backdrop {
+      background: rgba(4, 3, 10, 0.88);
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+  `;
+  document.head.appendChild(s);
+}
 
 const TYPE_CONFIG = {
   all: { label: 'All Units', icon: '⚡' },
@@ -31,35 +100,32 @@ function isRawId(str) {
 }
 
 export default function StationLayout() {
-  const { stations, isLoading, isError, isLiveConnected } = useStationsApi();
+  injectLayoutStyles();
+
+  const { stations, isLiveConnected } = useStationsApi();
   const [selected, setSelected] = useState(null);
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // ── Layout Views: ONLY Floor Plan ('bay') and Cards ('grid') ──
+  // Layout Views: ONLY Floor Plan ('bay') and Cards ('grid')
   const [layoutView, setLayoutView] = useState('bay'); // 'bay' | 'grid'
-
-  // Custom Theme Accent
-  const [themeAccent, setThemeAccent] = useState(clientConfig.accentColor || '#7c3aed');
+  const [themeAccent] = useState(clientConfig.accentColor || '#7c3aed');
 
   const user = useAuthStore(s => s.user);
   const storeRole = useAuthStore(s => s.role);
-
-  // Role resolution: Admin vs Regular Viewer
   const userRole = useMemo(() => getUserRole(user?.email), [user?.email, storeRole]);
   const isAdmin = Boolean(storeRole === 'admin' || userRole.isSuperAdmin || userRole.isClientAdmin);
 
-  // ── Floor Plan Coordinates & Repositioning Engine ──
-  const [positions, setPositions] = useState({});
+  // Box-Grid Floor Plan State (boxNumber: 1..N per stationId)
+  const [boxAssignments, setBoxAssignments] = useState({});
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedStationId, setSelectedStationId] = useState(null);
-  const [draggingId, setDraggingId] = useState(null);
   const [saveStatus, setSaveStatus] = useState(null); // 'saving' | 'saved' | 'error' | null
-  const canvasRef = useRef(null);
+  const fullscreenDialogRef = useRef(null);
 
   const currentVenueSlug = useMemo(() => getStoredVenueSlug() || 'gamezone', []);
 
-  // Clean station display name & unit number helpers
+  // Clean station display name helper
   const getStationDisplayName = useCallback((s, idx) => {
     if (!s) return 'Station';
     if (s.name && !isRawId(s.name)) return s.name;
@@ -70,16 +136,6 @@ export default function StationLayout() {
         ? Number(s.stationNumber)
         : (idx != null ? idx + 1 : null);
     return cleanNum ? `Station ${cleanNum}` : 'Gaming Station';
-  }, []);
-
-  const getStationUnitTag = useCallback((s, idx) => {
-    if (!s) return '';
-    const cleanNum = (typeof s.stationNumber === 'number' && Number.isFinite(s.stationNumber))
-      ? s.stationNumber
-      : (/^\d+$/).test(String(s.stationNumber || ''))
-        ? Number(s.stationNumber)
-        : (idx != null ? idx + 1 : null);
-    return cleanNum ? `#${String(cleanNum).padStart(2, '0')}` : '';
   }, []);
 
   const sorted = useMemo(() => {
@@ -101,7 +157,6 @@ export default function StationLayout() {
     });
   }, [stations]);
 
-  // Extract distinct station types present in the venue
   const stationTypes = useMemo(() => {
     const types = new Set();
     stations.forEach(s => {
@@ -111,7 +166,6 @@ export default function StationLayout() {
     return Array.from(types);
   }, [stations]);
 
-  // Filter & Search
   const filteredStations = useMemo(() => {
     return sorted.filter((s, idx) => {
       const type = (s.type || s.stationType || '').toLowerCase();
@@ -126,179 +180,159 @@ export default function StationLayout() {
     });
   }, [sorted, activeFilter, searchQuery, getStationDisplayName]);
 
+  const filteredIdSet = useMemo(
+    () => new Set(filteredStations.map(s => String(s.id || s.stationNumber))),
+    [filteredStations]
+  );
+
   const availableCount = stations.filter(s => s.status === 'available').length;
   const occupiedCount  = stations.filter(s => s.status === 'occupied').length;
 
-  // ── Smart Coordinate Initialization & Sync ──
-  const calculateDefaultPositions = useCallback((stationList) => {
-    const coords = {};
-    const total = stationList.length;
-    if (total === 0) return coords;
-
-    const cols = total <= 4 ? total : (total <= 8 ? 4 : (total <= 12 ? 4 : 5));
-    const rows = Math.ceil(total / cols);
-
-    stationList.forEach((s, idx) => {
-      const id = String(s.id || s.stationNumber);
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-
-      const xSpan = cols > 1 ? 78 / (cols - 1) : 0;
-      const ySpan = rows > 1 ? 60 / (rows - 1) : 0;
-
-      const posX = cols === 1 ? 50 : Math.round(11 + col * xSpan);
-      const posY = rows === 1 ? 50 : Math.round(20 + row * ySpan);
-
-      coords[id] = { x: posX, y: posY };
-    });
-
-    return coords;
-  }, []);
-
+  // Initialize deterministic box numbers from saved Firestore / backend records
   useEffect(() => {
     let isMounted = true;
 
-    async function loadCoords() {
-      if (stations.length === 0) return;
+    async function loadBoxAssignments() {
+      if (sorted.length === 0) return;
 
-      const defaults = calculateDefaultPositions(stations);
-      let loaded = {};
-
-      // 1. From cloud Firestore positions
+      let stored = {};
       try {
-        const stored = await getFloorplanPositions(currentVenueSlug);
-        if (stored && Object.keys(stored).length > 0) {
-          loaded = { ...stored };
-        }
+        const res = await getFloorplanPositions(currentVenueSlug);
+        if (res && typeof res === 'object') stored = res;
       } catch {}
 
-      // 2. From station records
-      stations.forEach(s => {
+      const usedBoxes = new Set();
+      const resolved = {};
+
+      // 1. Honor explicit boxNumber from floorplan storage or station metadata
+      sorted.forEach(s => {
         const id = String(s.id || s.stationNumber);
-        if (s.coordinates?.x !== undefined && s.coordinates?.y !== undefined) {
-          loaded[id] = { x: Number(s.coordinates.x), y: Number(s.coordinates.y) };
+        const savedEntry = stored[id];
+        const savedBox = typeof savedEntry === 'number'
+          ? savedEntry
+          : (savedEntry?.boxNumber !== undefined ? Number(savedEntry.boxNumber) : undefined);
+        const directBox = s.boxNumber ?? s.coordinates?.boxNumber ?? s.metadata?.boxNumber;
+        const candidate = Number(savedBox ?? directBox);
+        if (Number.isInteger(candidate) && candidate >= 1 && !usedBoxes.has(candidate)) {
+          resolved[id] = candidate;
+          usedBoxes.add(candidate);
         }
       });
 
-      // 3. Fallback to defaults for missing stations
-      const resolved = {};
-      stations.forEach(s => {
+      // 2. Fallback for stations without an explicit boxNumber yet
+      const unassigned = sorted.filter(s => resolved[String(s.id || s.stationNumber)] === undefined);
+      unassigned.sort((a, b) => {
+        const ax = a.coordinates?.x ?? stored[String(a.id || a.stationNumber)]?.x;
+        const ay = a.coordinates?.y ?? stored[String(a.id || a.stationNumber)]?.y;
+        const bx = b.coordinates?.x ?? stored[String(b.id || b.stationNumber)]?.x;
+        const by = b.coordinates?.y ?? stored[String(b.id || b.stationNumber)]?.y;
+        if (ay !== undefined && by !== undefined && ay !== by) return ay - by;
+        if (ax !== undefined && bx !== undefined && ax !== bx) return ax - bx;
+        return 0;
+      });
+
+      let nextBox = 1;
+      unassigned.forEach(s => {
         const id = String(s.id || s.stationNumber);
-        resolved[id] = loaded[id] || defaults[id] || { x: 50, y: 50 };
+        while (usedBoxes.has(nextBox)) nextBox += 1;
+        resolved[id] = nextBox;
+        usedBoxes.add(nextBox);
       });
 
       if (isMounted) {
-        setPositions(resolved);
+        setBoxAssignments(resolved);
       }
     }
 
-    loadCoords();
+    loadBoxAssignments();
     return () => { isMounted = false; };
-  }, [stations, currentVenueSlug, calculateDefaultPositions]);
+  }, [sorted, currentVenueSlug]);
 
-  // ── Drag & Drop Repositioning Handlers ──
-  const handleStationPointerDown = (station, e) => {
-    if (!isEditMode) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const id = String(station.id || station.stationNumber);
-    setDraggingId(id);
-    setSelectedStationId(id);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {}
-  };
+  // Compute grid box capacity (5 columns; enough boxes for up to 15+ stations cleanly)
+  const highestOccupiedBox = useMemo(() => {
+    const vals = Object.values(boxAssignments).filter(n => Number.isInteger(n) && n >= 1);
+    return vals.length > 0 ? Math.max(...vals) : 0;
+  }, [boxAssignments]);
 
-  const handleCanvasPointerMove = (e) => {
-    if (!isEditMode || !draggingId || !canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const rawX = ((e.clientX - rect.left) / rect.width) * 100;
-    const rawY = ((e.clientY - rect.top) / rect.height) * 100;
-    const clampedX = Math.round(Math.max(6, Math.min(94, rawX)));
-    const clampedY = Math.round(Math.max(10, Math.min(90, rawY)));
+  const totalEditBoxes = Math.max(20, Math.ceil(Math.max(stations.length + 3, highestOccupiedBox + 1) / 5) * 5);
+  const totalViewBoxes = Math.max(15, Math.ceil(Math.max(stations.length, highestOccupiedBox) / 5) * 5);
+  const activeBoxCount = isEditMode ? totalEditBoxes : totalViewBoxes;
 
-    setPositions(prev => ({
-      ...prev,
-      [draggingId]: { x: clampedX, y: clampedY },
-    }));
-  };
-
-  const handleCanvasPointerUp = (e) => {
-    if (draggingId) {
-      try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      } catch {}
-      setDraggingId(null);
-    }
-  };
-
-  // ── Auto-alignment Presets ──
-  const handleAutoAlignGrid = () => {
-    const freshDefaults = calculateDefaultPositions(stations);
-    setPositions(freshDefaults);
-  };
-
-  const handleAutoAlignCircle = () => {
-    const coords = {};
-    const total = stations.length;
-    if (total === 0) return;
-    const centerX = 50;
-    const centerY = 50;
-    const radiusX = 35;
-    const radiusY = 32;
-
-    stations.forEach((s, i) => {
+  // Map boxNumber -> station and boxNumber -> displayName
+  const { stationByBox, boxOccupantNames } = useMemo(() => {
+    const byBox = {};
+    const names = {};
+    sorted.forEach((s, idx) => {
       const id = String(s.id || s.stationNumber);
-      const angle = (2 * Math.PI * i) / total - Math.PI / 2;
-      const x = Math.round(centerX + radiusX * Math.cos(angle));
-      const y = Math.round(centerY + radiusY * Math.sin(angle));
-      coords[id] = { x, y };
+      const boxNum = boxAssignments[id];
+      if (boxNum) {
+        byBox[boxNum] = { station: s, index: idx };
+        names[boxNum] = getStationDisplayName(s, idx);
+      }
     });
-    setPositions(coords);
+    return { stationByBox: byBox, boxOccupantNames: names };
+  }, [sorted, boxAssignments, getStationDisplayName]);
+
+  // Move or swap station into targetBoxNumber (1-based)
+  const assignStationToBox = useCallback((stationId, targetBoxNumber) => {
+    if (!Number.isInteger(targetBoxNumber) || targetBoxNumber < 1) return;
+    setBoxAssignments(prev => {
+      const next = { ...prev };
+      const currentBox = next[stationId];
+      if (currentBox === targetBoxNumber) return prev;
+
+      const displacedId = Object.keys(next).find(k => k !== stationId && next[k] === targetBoxNumber);
+      next[stationId] = targetBoxNumber;
+      if (displacedId && currentBox) {
+        next[displacedId] = currentBox;
+      }
+      return next;
+    });
+  }, []);
+
+  // Reset sequential box layout (Box 1, 2, 3...)
+  const handleAutoFillBoxes = () => {
+    const sequential = {};
+    sorted.forEach((s, idx) => {
+      sequential[String(s.id || s.stationNumber)] = idx + 1;
+    });
+    setBoxAssignments(sequential);
   };
 
-  // ── Nudge & Fine-tuning ──
-  const handleNudge = (dx, dy) => {
-    if (!selectedStationId) return;
-    setPositions(prev => {
-      const cur = prev[selectedStationId] || { x: 50, y: 50 };
-      const newX = Math.max(6, Math.min(94, cur.x + dx));
-      const newY = Math.max(10, Math.min(90, cur.y + dy));
-      return {
-        ...prev,
-        [selectedStationId]: { x: newX, y: newY },
-      };
-    });
-  };
-
-  // ── Save Positions to Cloud ──
+  // Save box layout to Firestore & Neon
   const handleSaveFloorplan = async () => {
     setSaveStatus('saving');
     try {
       if (user?.uid && isAdmin) {
         try {
           const { getUserProfile, createUserProfile } = await import('../hooks/useUserProfile');
-          const prof = await getUserProfile(user.uid);
-          if (!prof) {
+          const prof = await getUserProfile(user.uid).catch(() => null);
+          if (!prof || prof.role !== 'admin') {
             await createUserProfile(user.uid, {
               email: user.email,
-              name: user.displayName || '',
+              name: prof?.name || user.displayName || '',
+              ...(prof ? {} : { phone: '' }),
             }, 'admin');
-          } else if (prof.role !== 'admin') {
-            const { updateUserProfile } = await import('../hooks/useUsers');
-            await updateUserProfile(user.uid, { role: 'admin' });
           }
         } catch {}
       }
 
-      await saveFloorplanPositions(currentVenueSlug, positions, user?.email);
-
-      // Persist to individual station records
-      const updatePromises = stations.map(s => {
+      const payloadMap = {};
+      sorted.forEach((s) => {
         const id = String(s.id || s.stationNumber);
-        const coords = positions[id];
-        if (coords) {
-          return updateStation(s.id, { coordinates: coords }).catch(() => null);
+        const boxNum = boxAssignments[id];
+        if (boxNum) {
+          payloadMap[id] = { boxNumber: boxNum };
+        }
+      });
+
+      await saveFloorplanPositions(currentVenueSlug, payloadMap, user?.email);
+
+      const updatePromises = sorted.map(s => {
+        const id = String(s.id || s.stationNumber);
+        const boxNum = boxAssignments[id];
+        if (boxNum) {
+          return updateStation(s.id, { boxNumber: boxNum, coordinates: { boxNumber: boxNum } }).catch(() => null);
         }
         return Promise.resolve();
       });
@@ -313,12 +347,65 @@ export default function StationLayout() {
     }
   };
 
+  // Safari fallback for `<dialog closedby="any">` light dismiss
+  useEffect(() => {
+    const dialog = fullscreenDialogRef.current;
+    if (!dialog || ('closedBy' in HTMLDialogElement.prototype)) return undefined;
+
+    const isOutside = (e) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+
+    let pressedOutside = false;
+    const onPointerDown = (e) => { pressedOutside = isOutside(e); };
+    const onPointerUp = (e) => {
+      if (pressedOutside && isOutside(e)) dialog.close();
+      pressedOutside = false;
+    };
+
+    dialog.addEventListener('pointerdown', onPointerDown);
+    dialog.addEventListener('pointerup', onPointerUp);
+    return () => {
+      dialog.removeEventListener('pointerdown', onPointerDown);
+      dialog.removeEventListener('pointerup', onPointerUp);
+    };
+  }, []);
+
+  const openFullscreen = () => {
+    const dialog = fullscreenDialogRef.current;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  };
+
+  const closeFullscreen = () => {
+    const dialog = fullscreenDialogRef.current;
+    if (dialog && dialog.open) {
+      dialog.close();
+    }
+  };
+
   const handleStationClick = (station, index) => {
     const id = String(station.id || station.stationNumber);
     if (isEditMode) {
+      if (selectedStationId && selectedStationId !== id) {
+        const targetBox = boxAssignments[id];
+        if (targetBox) {
+          assignStationToBox(selectedStationId, targetBox);
+          setSelectedStationId(null);
+          return;
+        }
+      }
       setSelectedStationId(id);
       return;
     }
+
+    // Close fullscreen dialog first so Radix booking modal sits on top cleanly
+    if (fullscreenDialogRef.current?.open) {
+      fullscreenDialogRef.current.close();
+    }
+
     const idx = (typeof index === 'number')
       ? index
       : sorted.findIndex(s => (s.stationNumber ?? s.id) === (station.stationNumber ?? station.id));
@@ -327,8 +414,86 @@ export default function StationLayout() {
 
   const selectedStationObj = useMemo(() => {
     if (!selectedStationId) return null;
-    return stations.find(s => String(s.id || s.stationNumber) === selectedStationId);
-  }, [stations, selectedStationId]);
+    return sorted.find(s => String(s.id || s.stationNumber) === selectedStationId) || null;
+  }, [sorted, selectedStationId]);
+
+  const isFilterActive = activeFilter !== 'all' || Boolean(searchQuery.trim());
+
+  const renderBoxGrid = (fullscreenMode = false) => (
+    <div className={fullscreenMode ? 'gz-box-grid gz-box-grid--fullscreen' : 'gz-box-grid'}>
+      {Array.from({ length: activeBoxCount }, (_, i) => i + 1).map((boxNum) => {
+        const entry = stationByBox[boxNum];
+        if (entry) {
+          const { station, index } = entry;
+          const stId = String(station.id || station.stationNumber);
+          const matchesFilter = !isFilterActive || filteredIdSet.has(stId);
+          return (
+            <StationCircle
+              key={`box-${boxNum}-${stId}`}
+              station={station}
+              index={index}
+              boxNumber={boxNum}
+              totalBoxes={totalEditBoxes}
+              boxOccupants={boxOccupantNames}
+              isEditMode={isEditMode}
+              isSelected={selectedStationId === stId}
+              isDimmed={!isEditMode && !matchesFilter}
+              compact={fullscreenMode}
+              onSelectBoxNumber={assignStationToBox}
+              onClick={() => handleStationClick(station, index)}
+            />
+          );
+        }
+
+        // Empty Floor Plan Box
+        return (
+          <div
+            key={`empty-box-${boxNum}`}
+            onClick={() => {
+              if (isEditMode && selectedStationId) {
+                assignStationToBox(selectedStationId, boxNum);
+                setSelectedStationId(null);
+              }
+            }}
+            style={{
+              height: '100%',
+              minHeight: fullscreenMode ? 104 : 118,
+              borderRadius: 14,
+              border: isEditMode
+                ? (selectedStationId ? '1.5px dashed rgba(168,85,247,0.55)' : '1px dashed rgba(255,255,255,0.16)')
+                : '1px solid rgba(255,255,255,0.035)',
+              background: isEditMode
+                ? (selectedStationId ? 'rgba(168,85,247,0.06)' : 'rgba(255,255,255,0.02)')
+                : 'rgba(255,255,255,0.01)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              cursor: isEditMode && selectedStationId ? 'pointer' : 'default',
+              color: isEditMode ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.12)',
+              fontSize: '0.7rem',
+              fontWeight: 600,
+              transition: 'border-color 0.15s ease, background 0.15s ease',
+            }}
+          >
+            {isEditMode ? (
+              <>
+                <span style={{ color: selectedStationId ? '#c084fc' : 'rgba(255,255,255,0.4)', fontWeight: 700 }}>
+                  Box {boxNum}
+                </span>
+                <span style={{ fontSize: '0.62rem', color: selectedStationId ? '#e9d5ff' : 'rgba(255,255,255,0.28)' }}>
+                  {selectedStationId ? 'Click to place here' : 'Empty bay'}
+                </span>
+              </>
+            ) : (
+              <span style={{ fontSize: '0.62rem', letterSpacing: '0.08em' }}>B{String(boxNum).padStart(2, '0')}</span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div style={{ minHeight: '100dvh', background: '#0a0812', color: '#e2e8f0', display: 'flex', flexDirection: 'column' }}>
@@ -344,9 +509,9 @@ export default function StationLayout() {
       }} />
 
       <main style={{ flex: 1, position: 'relative', zIndex: 1, padding: '75px clamp(12px,2.5vw,28px) 60px' }}>
-        <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+        <div style={{ maxWidth: 'min(1480px, 100%)', margin: '0 auto' }}>
 
-          {/* ── Content-First Minimalist Header (Modern Web Guidance) ── */}
+          {/* Header */}
           <div style={{ textAlign: 'center', marginBottom: 22 }}>
             <div style={{
               display: 'inline-flex',
@@ -385,7 +550,6 @@ export default function StationLayout() {
               Gaming Stations
             </h1>
 
-            {/* Live Status Pill Strip */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(34,197,94,0.1)', padding: '3px 10px', borderRadius: 99, border: '1px solid rgba(34,197,94,0.22)' }}>
                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 6px #22c55e' }} />
@@ -408,14 +572,14 @@ export default function StationLayout() {
             </div>
           </div>
 
-          {/* ── Unified Controls Bar (View Switcher + Hardware Category Filters + Search) ── */}
+          {/* Unified Controls Bar */}
           <div
             style={{
               padding: '10px 14px',
               borderRadius: 14,
               background: 'rgba(255,255,255,0.02)',
               border: '1px solid rgba(255,255,255,0.07)',
-              marginBottom: 20,
+              marginBottom: 18,
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -423,57 +587,80 @@ export default function StationLayout() {
               gap: 12,
             }}
           >
-            {/* Left: 2-Way View Switcher (Floor Plan vs Cards) */}
-            <div style={{
-              display: 'inline-flex',
-              background: 'rgba(0,0,0,0.3)',
-              padding: 3,
-              borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.08)',
-            }}>
-              <button
-                type="button"
-                onClick={() => setLayoutView('bay')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '6px 14px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background: layoutView === 'bay' ? themeAccent : 'transparent',
-                  color: layoutView === 'bay' ? '#fff' : 'rgba(255,255,255,0.6)',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <MapPin size={13} />
-                <span>Floor Plan</span>
-              </button>
+            {/* Left: View Switcher + Fullscreen Toggle */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{
+                display: 'inline-flex',
+                background: 'rgba(0,0,0,0.3)',
+                padding: 3,
+                borderRadius: 10,
+                border: '1px solid rgba(255,255,255,0.08)',
+              }}>
+                <button
+                  type="button"
+                  onClick={() => setLayoutView('bay')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 14px',
+                    borderRadius: 8,
+                    border: 'none',
+                    background: layoutView === 'bay' ? themeAccent : 'transparent',
+                    color: layoutView === 'bay' ? '#fff' : 'rgba(255,255,255,0.6)',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <MapPin size={13} />
+                  <span>Floor Plan</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setLayoutView('grid')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '6px 14px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background: layoutView === 'grid' ? themeAccent : 'transparent',
-                  color: layoutView === 'grid' ? '#fff' : 'rgba(255,255,255,0.6)',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <LayoutGrid size={13} />
-                <span>Cards Layout</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setLayoutView('grid')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 14px',
+                    borderRadius: 8,
+                    border: 'none',
+                    background: layoutView === 'grid' ? themeAccent : 'transparent',
+                    color: layoutView === 'grid' ? '#fff' : 'rgba(255,255,255,0.6)',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <LayoutGrid size={13} />
+                  <span>Cards Layout</span>
+                </button>
+              </div>
+
+              {layoutView === 'bay' && (
+                <button
+                  type="button"
+                  onClick={openFullscreen}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '7px 13px',
+                    borderRadius: 9,
+                    border: '1px solid rgba(56,189,248,0.35)',
+                    background: 'rgba(56,189,248,0.12)',
+                    color: '#38bdf8',
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Maximize2 size={13} />
+                  <span>Fullscreen</span>
+                </button>
+              )}
             </div>
 
             {/* Center: Hardware Category Filters */}
@@ -551,7 +738,7 @@ export default function StationLayout() {
             </div>
           </div>
 
-          {/* ── Floor Plan Admin Movement Bar (WHEN IN FLOOR PLAN VIEW) ── */}
+          {/* Admin Box-Arrangement Controls */}
           {layoutView === 'bay' && isAdmin && (
             <div
               style={{
@@ -559,7 +746,7 @@ export default function StationLayout() {
                 padding: '10px 16px',
                 borderRadius: 14,
                 background: isEditMode
-                  ? 'linear-gradient(90deg, rgba(168,85,247,0.15) 0%, rgba(56,189,248,0.12) 100%)'
+                  ? 'linear-gradient(90deg, rgba(168,85,247,0.16) 0%, rgba(56,189,248,0.12) 100%)'
                   : 'rgba(255,255,255,0.03)',
                 border: isEditMode ? '1px solid rgba(168,85,247,0.45)' : '1px solid rgba(255,255,255,0.08)',
                 display: 'flex',
@@ -572,7 +759,10 @@ export default function StationLayout() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  onClick={() => setIsEditMode(prev => !prev)}
+                  onClick={() => {
+                    setIsEditMode(prev => !prev);
+                    setSelectedStationId(null);
+                  }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -588,15 +778,18 @@ export default function StationLayout() {
                   }}
                 >
                   <Move size={13} />
-                  <span>{isEditMode ? 'Exit Move Mode' : 'Move Stations'}</span>
+                  <span>{isEditMode ? 'Done Arranging' : 'Arrange Boxes'}</span>
                 </button>
 
                 {isEditMode && (
                   <>
                     <button
                       type="button"
-                      onClick={handleAutoAlignGrid}
+                      onClick={handleAutoFillBoxes}
                       style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
                         padding: '6px 12px',
                         borderRadius: 8,
                         border: '1px solid rgba(255,255,255,0.12)',
@@ -607,34 +800,21 @@ export default function StationLayout() {
                         cursor: 'pointer',
                       }}
                     >
-                      Auto-Grid
+                      <Grid size={12} />
+                      Reset Box Order
                     </button>
-                    <button
-                      type="button"
-                      onClick={handleAutoAlignCircle}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: 8,
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        background: 'rgba(255,255,255,0.04)',
-                        color: '#fff',
-                        fontSize: '0.72rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Auto-Circle
-                    </button>
+                    <span style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)' }}>
+                      Select a box dropdown on any station, or click a station then click a target box.
+                    </span>
                   </>
                 )}
               </div>
 
-              {/* Save Layout Button & Feedback */}
               {isEditMode && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   {saveStatus === 'saved' && (
                     <span style={{ fontSize: '0.72rem', color: '#4ade80', fontWeight: 700 }}>
-                      Positions Saved!
+                      Box Layout Saved!
                     </span>
                   )}
                   {saveStatus === 'error' && (
@@ -666,234 +846,108 @@ export default function StationLayout() {
                     ) : (
                       <Save size={13} />
                     )}
-                    <span>{saveStatus === 'saving' ? 'Saving...' : 'Save Positions'}</span>
+                    <span>{saveStatus === 'saving' ? 'Saving...' : 'Save Layout'}</span>
                   </button>
                 </div>
               )}
             </div>
           )}
 
-          {/* ══════════════════════════════════════════════════════════ */}
-          {/* ── VIEW 1: INTERACTIVE FLOOR PLAN ── */}
-          {/* ══════════════════════════════════════════════════════════ */}
+          {/* VIEW 1: BOX-GRID FLOOR PLAN (Good Width & Height for 15+ Stations) */}
           {layoutView === 'bay' && (
-            <div style={{ position: 'relative' }}>
-              <div
-                ref={canvasRef}
-                onPointerMove={handleCanvasPointerMove}
-                onPointerUp={handleCanvasPointerUp}
-                style={{
-                  minHeight: 'clamp(520px, 66vh, 760px)',
-                  position: 'relative',
-                  borderRadius: 20,
-                  overflow: 'hidden',
-                  background: `
-                    radial-gradient(circle at 50% 50%, rgba(124, 58, 237, 0.08) 0%, rgba(10, 8, 18, 0.98) 100%),
-                    linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-                    linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)
-                  `,
-                  backgroundSize: '100% 100%, 40px 40px, 40px 40px',
-                  border: isEditMode ? '2px dashed #a855f7' : '1px solid rgba(124, 58, 237, 0.25)',
-                  boxShadow: isEditMode ? '0 0 40px rgba(168, 85, 247, 0.18)' : '0 10px 40px rgba(0,0,0,0.5)',
-                  userSelect: 'none',
-                  touchAction: isEditMode ? 'none' : 'auto',
-                }}
-              >
-                {/* Blueprint Entrance */}
+            <div
+              style={{
+                width: '100%',
+                minHeight: 'clamp(560px, 70dvh, 840px)',
+                borderRadius: 20,
+                padding: '18px clamp(14px, 2vw, 24px) 22px',
+                background: 'radial-gradient(circle at 50% 0%, rgba(124, 58, 237, 0.08) 0%, rgba(10, 8, 18, 0.98) 100%)',
+                border: isEditMode ? '2px dashed #a855f7' : '1px solid rgba(124, 58, 237, 0.25)',
+                boxShadow: isEditMode ? '0 0 40px rgba(168, 85, 247, 0.16)' : '0 10px 40px rgba(0,0,0,0.5)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 14,
+                boxSizing: 'border-box',
+              }}
+            >
+              {/* Arena Entrance Marker */}
+              <div style={{ display: 'flex', justifyContent: 'center' }}>
                 <div style={{
-                  position: 'absolute',
-                  top: 12,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
                   gap: 6,
                   padding: '4px 18px',
                   borderRadius: 99,
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid rgba(255,255,255,0.09)',
-                  color: 'rgba(255,255,255,0.5)',
+                  color: 'rgba(255,255,255,0.55)',
                   fontSize: '0.68rem',
                   fontWeight: 700,
                   letterSpacing: '0.1em',
                   textTransform: 'uppercase',
-                  pointerEvents: 'none',
-                  zIndex: 2,
                 }}>
-                  <span>🚪 Arena Entrance & Reception</span>
+                  <span>🚪 Arena Entrance &amp; Reception</span>
                 </div>
-
-                {/* Stations Rendered on Floor Plan Canvas */}
-                {filteredStations.map((s, idx) => {
-                  const id = String(s.id || s.stationNumber);
-                  const pos = positions[id] || { x: 50, y: 50 };
-                  const isSelected = selectedStationId === id;
-                  const isDragging = draggingId === id;
-
-                  return (
-                    <StationCircle
-                      key={id}
-                      station={s}
-                      index={idx}
-                      position={pos}
-                      isEditMode={isEditMode}
-                      isSelected={isSelected}
-                      isDragging={isDragging}
-                      onPointerDown={handleStationPointerDown}
-                      onClick={() => handleStationClick(s, idx)}
-                    />
-                  );
-                })}
-
-                {/* Empty State */}
-                {filteredStations.length === 0 && (
-                  <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.4)', gap: 8 }}>
-                    <MapPin size={32} />
-                    <p style={{ margin: 0, fontSize: '0.86rem' }}>No battlestations match your filter criteria.</p>
-                  </div>
-                )}
               </div>
 
-              {/* Station Fine-Tuning Inspector (In Admin Edit Mode) */}
+              {stations.length > 0 ? renderBoxGrid(false) : (
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.4)', gap: 8 }}>
+                  <MapPin size={32} />
+                  <p style={{ margin: 0, fontSize: '0.86rem' }}>No battlestations configured yet.</p>
+                </div>
+              )}
+
+              {/* Selected Station Quick Box Picker */}
               {isEditMode && selectedStationObj && (
-                <div
-                  style={{
-                    marginTop: 14,
-                    padding: '12px 18px',
-                    borderRadius: 14,
-                    background: 'rgba(15, 23, 42, 0.95)',
-                    border: '1px solid rgba(168, 85, 247, 0.4)',
-                    boxShadow: '0 8px 30px rgba(0,0,0,0.6)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: 12,
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#a855f7', boxShadow: '0 0 8px #a855f7' }} />
-                    <div>
-                      <span style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                        Selected Battlestation:
-                      </span>
-                      <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#fff' }}>
-                        {getStationDisplayName(selectedStationObj)}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Coordinate Inputs & Nudge Controls */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <label style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)' }}>
-                        X:
-                        <input
-                          type="number"
-                          min="6"
-                          max="94"
-                          value={positions[selectedStationId]?.x ?? 50}
-                          onChange={(e) => {
-                            const val = Math.max(6, Math.min(94, Number(e.target.value)));
-                            setPositions(prev => ({
-                              ...prev,
-                              [selectedStationId]: { ...(prev[selectedStationId] || { y: 50 }), x: val },
-                            }));
-                          }}
-                          style={{
-                            width: 52,
-                            marginLeft: 4,
-                            padding: '3px 6px',
-                            background: 'rgba(255,255,255,0.08)',
-                            border: '1px solid rgba(255,255,255,0.15)',
-                            borderRadius: 6,
-                            color: '#fff',
-                            fontSize: '0.74rem',
-                            fontWeight: 700,
-                            textAlign: 'center',
-                          }}
-                        />
-                        %
-                      </label>
-
-                      <label style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.6)' }}>
-                        Y:
-                        <input
-                          type="number"
-                          min="10"
-                          max="90"
-                          value={positions[selectedStationId]?.y ?? 50}
-                          onChange={(e) => {
-                            const val = Math.max(10, Math.min(90, Number(e.target.value)));
-                            setPositions(prev => ({
-                              ...prev,
-                              [selectedStationId]: { ...(prev[selectedStationId] || { x: 50 }), y: val },
-                            }));
-                          }}
-                          style={{
-                            width: 52,
-                            marginLeft: 4,
-                            padding: '3px 6px',
-                            background: 'rgba(255,255,255,0.08)',
-                            border: '1px solid rgba(255,255,255,0.15)',
-                            borderRadius: 6,
-                            color: '#fff',
-                            fontSize: '0.74rem',
-                            fontWeight: 700,
-                            textAlign: 'center',
-                          }}
-                        />
-                        %
-                      </label>
-                    </div>
-
-                    {/* Nudge Buttons */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <span style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)', marginRight: 2 }}>Nudge:</span>
-                      <button
-                        type="button"
-                        onClick={() => handleNudge(-1, 0)}
-                        style={{ padding: '4px 7px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, color: '#fff', cursor: 'pointer' }}
-                        title="Nudge Left"
-                      >
-                        <ArrowLeft size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleNudge(1, 0)}
-                        style={{ padding: '4px 7px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, color: '#fff', cursor: 'pointer' }}
-                        title="Nudge Right"
-                      >
-                        <ArrowRight size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleNudge(0, -1)}
-                        style={{ padding: '4px 7px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, color: '#fff', cursor: 'pointer' }}
-                        title="Nudge Up"
-                      >
-                        <ArrowUp size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleNudge(0, 1)}
-                        style={{ padding: '4px 7px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, color: '#fff', cursor: 'pointer' }}
-                        title="Nudge Down"
-                      >
-                        <ArrowDown size={12} />
-                      </button>
-                    </div>
-
+                <div style={{
+                  padding: '10px 14px',
+                  borderRadius: 12,
+                  background: 'rgba(15, 23, 42, 0.95)',
+                  border: '1px solid rgba(168, 85, 247, 0.45)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fff' }}>
+                    Selected: {getStationDisplayName(selectedStationObj)} (Box {boxAssignments[selectedStationId]})
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <label style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.7)' }}>
+                      Move to Box:
+                    </label>
+                    <select
+                      value={boxAssignments[selectedStationId] ?? 1}
+                      onChange={(e) => assignStationToBox(selectedStationId, Number(e.target.value))}
+                      style={{
+                        padding: '5px 10px',
+                        borderRadius: 7,
+                        background: '#151226',
+                        border: '1px solid rgba(168,85,247,0.5)',
+                        color: '#fff',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {Array.from({ length: totalEditBoxes }, (_, i) => i + 1).map((num) => (
+                        <option key={num} value={num}>
+                          {boxOccupantNames[num] && num !== boxAssignments[selectedStationId]
+                            ? `Box ${num} — Swap (${boxOccupantNames[num]})`
+                            : `Box ${num}${num === boxAssignments[selectedStationId] ? ' (Current)' : ' (Free)'}`}
+                        </option>
+                      ))}
+                    </select>
                     <button
                       type="button"
                       onClick={() => setSelectedStationId(null)}
                       style={{
-                        padding: '4px 10px',
-                        background: 'none',
-                        border: '1px solid rgba(255,255,255,0.1)',
-                        borderRadius: 6,
-                        color: 'rgba(255,255,255,0.5)',
-                        fontSize: '0.7rem',
+                        padding: '5px 10px',
+                        background: 'rgba(255,255,255,0.06)',
+                        border: '1px solid rgba(255,255,255,0.12)',
+                        borderRadius: 7,
+                        color: 'rgba(255,255,255,0.7)',
+                        fontSize: '0.72rem',
                         cursor: 'pointer',
                       }}
                     >
@@ -905,9 +959,7 @@ export default function StationLayout() {
             </div>
           )}
 
-          {/* ══════════════════════════════════════════════════════════ */}
-          {/* ── VIEW 2: CARDS LAYOUT (Accessible to All Users) ── */}
-          {/* ══════════════════════════════════════════════════════════ */}
+          {/* VIEW 2: CARDS LAYOUT */}
           {layoutView === 'grid' && (
             <div>
               <div style={{
@@ -945,13 +997,138 @@ export default function StationLayout() {
         </div>
       </main>
 
+      {/* Native Fullscreen Floor Plan Dialog (keeps up to 15+ stations visible simultaneously) */}
+      <dialog
+        ref={fullscreenDialogRef}
+        className="gz-floorplan-dialog"
+        closedby="any"
+        aria-labelledby="fullscreen-floorplan-title"
+      >
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          padding: '14px 20px',
+          borderBottom: '1px solid rgba(255,255,255,0.08)',
+          flexWrap: 'wrap',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <h1
+              id="fullscreen-floorplan-title"
+              style={{
+                margin: 0,
+                fontSize: '1.15rem',
+                fontWeight: 800,
+                color: '#fff',
+                fontFamily: "'Rajdhani', sans-serif",
+                letterSpacing: '0.03em',
+              }}
+            >
+              {clientConfig.brandName} Floor Plan ({stations.length} Stations)
+            </h1>
+            <span style={{ fontSize: '0.72rem', color: '#4ade80', fontWeight: 700 }}>
+              ● {availableCount} Available
+            </span>
+            <span style={{ fontSize: '0.72rem', color: '#f87171', fontWeight: 700 }}>
+              ● {occupiedCount} In-Game
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditMode(prev => !prev);
+                    setSelectedStationId(null);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '6px 12px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(168,85,247,0.4)',
+                    background: isEditMode ? '#a855f7' : 'rgba(255,255,255,0.06)',
+                    color: '#fff',
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Move size={13} />
+                  <span>{isEditMode ? 'Done Arranging' : 'Arrange Boxes'}</span>
+                </button>
+                {isEditMode && (
+                  <button
+                    type="button"
+                    onClick={handleSaveFloorplan}
+                    disabled={saveStatus === 'saving'}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '6px 12px',
+                      borderRadius: 8,
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                      color: '#fff',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Save size={13} />
+                    <span>{saveStatus === 'saving' ? 'Saving...' : 'Save Layout'}</span>
+                  </button>
+                )}
+              </>
+            )}
+
+            <button
+              type="button"
+              autoFocus
+              aria-label="Close fullscreen floor plan"
+              onClick={closeFullscreen}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '6px 12px',
+                borderRadius: 8,
+                border: '1px solid rgba(255,255,255,0.14)',
+                background: 'rgba(255,255,255,0.06)',
+                color: '#fff',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <X size={14} />
+              <span>Close</span>
+            </button>
+          </div>
+        </div>
+
+        <div style={{
+          flex: 1,
+          minHeight: 0,
+          padding: '16px 20px 20px',
+          display: 'flex',
+          flexDirection: 'column',
+        }}>
+          {renderBoxGrid(true)}
+        </div>
+      </dialog>
+
       {/* Station Modal for Booking */}
       <StationModal
         station={selected?.station ?? null}
         stationIndex={selected?.stationIndex ?? null}
         onClose={() => setSelected(null)}
       />
-
     </div>
   );
 }

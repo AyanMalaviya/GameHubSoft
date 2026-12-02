@@ -1,13 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, UserCircle2, Coins, Home, Gamepad2, Tag } from 'lucide-react';
+import { UserCircle2, Coins, Home, Gamepad2, Tag } from 'lucide-react';
 import useAuthStore from '../store/authStore';
 import WalletPassbookModal from './WalletPassbookModal';
 import { getPointsBalance } from '../lib/api';
-import { clientConfig } from '../config/clientConfig';
-import { getUserRole } from '../config/rolesConfig';
-
-const ADMIN_PATH = 'admin'; // matches <Route path="/admin" /> in App.jsx
 
 const PUBLIC_NAV = [
   { label: 'Home',     href: '/' },
@@ -52,9 +48,7 @@ export default function Navbar() {
   const ticking      = useRef(false);
   const location     = useLocation();
   const navigate     = useNavigate();
-  const { user, role, phone, logout } = useAuthStore();
-  const roleInfo = getUserRole(user?.email);
-  const isAdmin = roleInfo.isSuperAdmin || roleInfo.isClientAdmin || role === 'admin';
+  const { user, logout } = useAuthStore();
 
   const [walletOpen, setWalletOpen] = useState(false);
   const [points,     setPoints]    = useState(0);
@@ -110,15 +104,6 @@ export default function Navbar() {
 
   const goAuth = (mode) => { navigate(`/auth/${mode}`); };
 
-  const handleDashboardClick = (e) => {
-    e.preventDefault();
-    if (roleInfo.isSuperAdmin) {
-      navigate('/super-admin');
-    } else {
-      navigate('/portal');
-    }
-  };
-
   const navClass = ['navbar-root', scrolled ? 'navbar-scrolled' : '', navHidden ? 'navbar-hidden' : ''].filter(Boolean).join(' ');
   const borderClass = ['navbar-border-light', navHidden ? 'navbar-hidden-border' : ''].filter(Boolean).join(' ');
 
@@ -145,29 +130,6 @@ export default function Navbar() {
                 {link.label}<span className="navbar-link-bar" />
               </Link>
             ))}
-
-            {/* Portal Link (Only for venue admins) */}
-            {isAdmin && !roleInfo.isSuperAdmin && (
-              <Link
-                to="/portal"
-                className={`navbar-link${isActive('/portal') ? ' navbar-link-active' : ''}`}
-                title="Venue Portal"
-              >
-                Portal<span className="navbar-link-bar" />
-              </Link>
-            )}
-
-            {/* Platform Super Admin Console (Strictly for Super Admin) */}
-            {roleInfo.isSuperAdmin && (
-              <Link
-                to="/super-admin"
-                className={`navbar-link navbar-link-admin${isActive('/super-admin') || isActive('/admin') ? ' navbar-link-active' : ''}`}
-                title="Super Admin Platform"
-                style={{ color: '#ec4899', borderColor: 'rgba(236,72,153,0.4)' }}
-              >
-                Admin<span className="navbar-link-bar" />
-              </Link>
-            )}
           </nav>
 
           <div className="navbar-auth">
@@ -192,9 +154,6 @@ export default function Navbar() {
                 >
                   <UserCircle2 size={15} />
                   <span>Profile</span>
-                  {isAdmin && (
-                    <span className="navbar-admin-badge">ADMIN</span>
-                  )}
                 </Link>
                 <button
                   className="navbar-btn navbar-btn-ghost navbar-signout-btn"
@@ -255,24 +214,14 @@ export default function Navbar() {
           <span>Pricing</span>
         </Link>
 
-        {isAdmin ? (
-          <Link
-            to={roleInfo.isSuperAdmin ? '/super-admin' : '/portal'}
-            className={`pwa-tab-item pwa-tab-admin${(isActive('/portal') || isActive('/super-admin') || isActive('/admin')) ? ' pwa-tab-active' : ''}`}
-          >
-            <LayoutDashboard size={18} />
-            <span>{roleInfo.isSuperAdmin ? 'Admin' : 'Portal'}</span>
-          </Link>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setWalletOpen(true)}
-            className={`pwa-tab-item${walletOpen ? ' pwa-tab-active' : ''}`}
-          >
-            <Coins size={18} />
-            <span>Wallet</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setWalletOpen(true)}
+          className={`pwa-tab-item${walletOpen ? ' pwa-tab-active' : ''}`}
+        >
+          <Coins size={18} />
+          <span>Wallet</span>
+        </button>
 
         {user ? (
           <Link
